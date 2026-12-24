@@ -3,6 +3,8 @@
 [![npm version](https://img.shields.io/npm/v/aemet-mcp.svg)](https://www.npmjs.com/package/aemet-mcp)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-jocarrd-aemet-client-d9c442d9/badge.svg)](https://www.tensorblock.co/mcp/servers/github-jocarrd-aemet-client-d9c442d9)
+
 A [Model Context Protocol](https://modelcontextprotocol.io/) server that lets
 LLM clients — Claude Desktop, Cursor, Windsurf, Zed, custom agents — answer
 questions about Spain's weather using real data from
