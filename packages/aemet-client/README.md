@@ -289,7 +289,7 @@ await aemet.prediction.municipalDaily("28079", { signal: controller.signal }).ca
 
 ## Runtime support
 
-- **Node.js** ≥ 20.18
+- **Node.js** ≥ 20.19
 - **Bun** (uses native fetch + node:zlib compat)
 - **Deno** (use the `npm:` specifier)
 - **Browsers**: the HTTP transport works. CAP gzip decoding uses

@@ -16,7 +16,7 @@ public API of Spain's State Meteorological Agency.
 
 ## Develop
 
-Requires Node.js ≥ 20.18 and pnpm ≥ 10.
+Requires Node.js ≥ 20.19 and pnpm ≥ 10.
 
 ```bash
 pnpm install

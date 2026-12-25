@@ -15,7 +15,7 @@ documentation page for that endpoint and a small sample of the response.
 
 ## Local development
 
-Prerequisites: Node.js >= 20.18 and pnpm 10. Then:
+Prerequisites: Node.js >= 20.19 and pnpm 10. Then:
 
 ```bash
 git clone https://github.com/jocarrd/aemet-client.git
@@ -42,7 +42,7 @@ https://opendata.aemet.es/centrodedescargas/altaUsuario.
 
 - one approving review is required (and the maintainer is the final
   reviewer),
-- CI (Node 20.18, 22, 24) has to pass green,
+- CI (Node 20.19, 22, 24) has to pass green,
 - linear history (rebase merges only),
 - all PR conversations must be resolved before merge.
 

@@ -288,7 +288,7 @@ await aemet.prediction.municipalDaily("28079", { signal: controller.signal }).ca
 
 ## Compatibilidad de runtime
 
-- **Node.js** ≥ 20.18
+- **Node.js** ≥ 20.19
 - **Bun** (usa fetch nativo + node:zlib compatibility)
 - **Deno** (con el especificador `npm:`)
 - **Navegadores**: el transport HTTP funciona. La descompresión gzip de los
