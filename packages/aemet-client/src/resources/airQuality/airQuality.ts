@@ -26,38 +26,11 @@ export class AirQualityResource extends Resource {
     options: RequestOptions = {},
   ): Promise<string> {
     assertStation(station);
-    const envelope = await this.transport.requestEnvelope(
+    const { data } = await this.transport.requestText(
       `/red/especial/contaminacionfondo/estacion/${station}`,
       options,
     );
-    if (!envelope.datos) {
-      throw new AemetError("Background pollution envelope is missing `datos` URL.", {
-        description: envelope.descripcion,
-        status: envelope.estado,
-      });
-    }
-    const response = await this.transport.fetchExternalRaw(envelope.datos, options.signal);
-    if (!response.ok) {
-      throw new AemetError(`Background pollution download failed with status ${response.status}.`, {
-        endpoint: envelope.datos,
-        status: response.status,
-      });
-    }
-    return decodeBody(response);
-  }
-}
-
-async function decodeBody(response: Response): Promise<string> {
-  const charset = (response.headers.get("content-type") ?? "")
-    .match(/charset=([^;]+)/i)?.[1]
-    ?.trim()
-    .toLowerCase();
-  if (!charset || charset === "utf-8" || charset === "utf8") return response.text();
-  const bytes = new Uint8Array(await response.arrayBuffer());
-  try {
-    return new TextDecoder(charset, { fatal: false }).decode(bytes);
-  } catch {
-    return new TextDecoder("utf-8").decode(bytes);
+    return data;
   }
 }
 

@@ -21,7 +21,12 @@ export class AemetError extends Error {
 
 export class AemetAuthError extends AemetError {
   constructor(context: AemetErrorContext = {}) {
-    super("AEMET API rejected the request (invalid or missing API key).", context);
+    super(
+      context.description
+        ? `AEMET API rejected the API key: ${context.description}`
+        : "AEMET API rejected the request (invalid or missing API key).",
+      context,
+    );
     this.name = "AemetAuthError";
   }
 }

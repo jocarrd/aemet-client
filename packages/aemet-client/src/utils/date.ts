@@ -2,6 +2,9 @@ import { AemetError } from "../errors.js";
 
 export type AemetDateInput = Date | string;
 
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+const AEMET_DATE_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}UTC$/;
+
 export function toAemetDate(input: AemetDateInput): string {
   if (input instanceof Date) {
     if (Number.isNaN(input.getTime())) {
@@ -12,13 +15,27 @@ export function toAemetDate(input: AemetDateInput): string {
   if (typeof input !== "string") {
     throw new AemetError(`Expected Date or string, received ${typeof input}.`);
   }
-  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}UTC$/.test(input)) return input;
-  if (/^\d{4}-\d{2}-\d{2}$/.test(input)) return `${input}T00:00:00UTC`;
+  if (DAY_RE.test(input)) return assertRealDate(`${input}T00:00:00UTC`);
+  if (AEMET_DATE_RE.test(input)) return assertRealDate(input);
   const parsed = new Date(input);
   if (Number.isNaN(parsed.getTime())) {
     throw new AemetError(`Could not parse date: ${JSON.stringify(input)}.`);
   }
   return formatDate(parsed);
+}
+
+export function toAemetEndDate(input: AemetDateInput): string {
+  return toAemetDate(
+    typeof input === "string" && DAY_RE.test(input) ? `${input}T23:59:59UTC` : input,
+  );
+}
+
+function assertRealDate(value: string): string {
+  const parsed = new Date(value.replace("UTC", "Z"));
+  if (Number.isNaN(parsed.getTime()) || formatDate(parsed) !== value) {
+    throw new AemetError(`Invalid date: ${JSON.stringify(value)}.`);
+  }
+  return value;
 }
 
 function formatDate(d: Date): string {

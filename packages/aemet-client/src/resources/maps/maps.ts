@@ -1,7 +1,7 @@
-import { AemetError, AemetInvalidResponseError } from "../../errors.js";
+import { AemetError } from "../../errors.js";
 import type { RequestOptions } from "../../transport.js";
 import { toAemetDate, type AemetDateInput } from "../../utils/date.js";
-import { Resource } from "../base.js";
+import { Resource, type FileUrl } from "../base.js";
 import {
   SIGNIFICANT_MAP_AREAS,
   SIGNIFICANT_MAP_PERIODS,
@@ -12,14 +12,15 @@ import {
 
 const AREAS = new Set<string>(Object.values(SIGNIFICANT_MAP_AREAS));
 const PERIODS = new Set<string>(Object.values(SIGNIFICANT_MAP_PERIODS));
+const LABEL = "Map image";
 
 export class MapsResource extends Resource {
-  async analysisUrl(options: RequestOptions = {}): Promise<{ url: string; metadataUrl?: string }> {
-    return this.#fetchUrl("/mapasygraficos/analisis", options);
+  async analysisUrl(options: RequestOptions = {}): Promise<FileUrl> {
+    return this.fileUrl("/mapasygraficos/analisis", LABEL, options);
   }
 
   async analysisImage(options: RequestOptions = {}): Promise<MapImage> {
-    return this.#fetchImage("/mapasygraficos/analisis", options);
+    return this.file("/mapasygraficos/analisis", LABEL, options);
   }
 
   async significantMapUrl(
@@ -27,8 +28,8 @@ export class MapsResource extends Resource {
     area: SignificantMapArea,
     period: SignificantMapPeriod,
     options: RequestOptions = {},
-  ): Promise<{ url: string; metadataUrl?: string }> {
-    return this.#fetchUrl(significantMapEndpoint(date, area, period), options);
+  ): Promise<FileUrl> {
+    return this.fileUrl(significantMapEndpoint(date, area, period), LABEL, options);
   }
 
   async significantMapImage(
@@ -37,41 +38,7 @@ export class MapsResource extends Resource {
     period: SignificantMapPeriod,
     options: RequestOptions = {},
   ): Promise<MapImage> {
-    return this.#fetchImage(significantMapEndpoint(date, area, period), options);
-  }
-
-  async #fetchUrl(
-    endpoint: string,
-    options: RequestOptions,
-  ): Promise<{ url: string; metadataUrl?: string }> {
-    const envelope = await this.transport.requestEnvelope(endpoint, options);
-    if (!envelope.datos) {
-      throw new AemetInvalidResponseError("Map envelope is missing `datos` URL.", {
-        description: envelope.descripcion,
-        status: envelope.estado,
-      });
-    }
-    return envelope.metadatos
-      ? { url: envelope.datos, metadataUrl: envelope.metadatos }
-      : { url: envelope.datos };
-  }
-
-  async #fetchImage(endpoint: string, options: RequestOptions): Promise<MapImage> {
-    const { url, metadataUrl } = await this.#fetchUrl(endpoint, options);
-    const response = await this.transport.fetchExternalRaw(url, options.signal);
-    if (!response.ok) {
-      throw new AemetError(`Map image request failed with status ${response.status}.`, {
-        endpoint: url,
-        status: response.status,
-      });
-    }
-    const bytes = new Uint8Array(await response.arrayBuffer());
-    return {
-      url,
-      ...(metadataUrl !== undefined ? { metadataUrl } : {}),
-      contentType: response.headers.get("content-type") ?? "application/octet-stream",
-      bytes,
-    };
+    return this.file(significantMapEndpoint(date, area, period), LABEL, options);
   }
 }
 

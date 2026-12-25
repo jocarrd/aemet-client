@@ -3,4 +3,6 @@ export interface Municipality {
   name: string;
   lat: number;
   lon: number;
+  aliases?: readonly string[];
+  population?: number;
 }

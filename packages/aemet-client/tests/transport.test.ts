@@ -100,10 +100,44 @@ describe("Transport", () => {
     expect(headers["accept"]).toBe("application/json");
   });
 
-  it("maps 401 to AemetAuthError", async () => {
-    const { fetch } = mockFetch([{ status: 401, body: { mensaje: "invalid" } }]);
-    const t = buildTransport(fetch);
-    await expect(t.requestEnvelope("/foo")).rejects.toBeInstanceOf(AemetAuthError);
+  it("does not retry a malformed key and passes on AEMET's explanation", async () => {
+    const { fetch, calls } = mockFetch([
+      { status: 401, body: { descripcion: "JWT signature does not match", estado: 401 } },
+    ]);
+    const error = await buildTransport(fetch)
+      .requestEnvelope("/foo")
+      .catch((err: unknown) => err);
+    expect(error).toBeInstanceOf(AemetAuthError);
+    expect((error as AemetAuthError).message).toContain("JWT signature does not match");
+    expect(calls).toHaveLength(1);
+  });
+
+  it("retries the 401 AEMET gives now and then to a key past its renewal date", async () => {
+    const expired = {
+      status: 401,
+      body: { descripcion: "Tu apiKey ha superado el plazo establecido", estado: 401 },
+    };
+    const { fetch, calls } = mockFetch([
+      expired,
+      { status: 200, body: { descripcion: "exito", estado: 200, datos: "https://x/d" } },
+    ]);
+    const envelope = await buildTransport(fetch).requestEnvelope("/foo");
+    expect(envelope.datos).toBe("https://x/d");
+    expect(calls).toHaveLength(2);
+  });
+
+  it("gives up on a persistent 401 with AEMET's explanation", async () => {
+    const expired = {
+      status: 401,
+      body: { descripcion: "Tu apiKey ha superado el plazo establecido", estado: 401 },
+    };
+    const { fetch, calls } = mockFetch([expired, expired, expired]);
+    const error = await buildTransport(fetch)
+      .requestEnvelope("/foo")
+      .catch((err: unknown) => err);
+    expect(error).toBeInstanceOf(AemetAuthError);
+    expect((error as AemetAuthError).message).toContain("ha superado el plazo");
+    expect(calls).toHaveLength(3);
   });
 
   it("maps 404 to AemetNotFoundError", async () => {
@@ -197,5 +231,74 @@ describe("Transport", () => {
     ]);
     const t = buildTransport(fetch, { maxRetries: 2 });
     await expect(t.request("/foo")).rejects.toBeInstanceOf(AemetRateLimitError);
+  });
+});
+
+describe("Transport body download", () => {
+  function stalledBody(): FetchLike {
+    return async () =>
+      new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode("{"));
+          },
+        }),
+      );
+  }
+
+  it("times out when the body stops arriving", async () => {
+    const transport = buildTransport(stalledBody(), { timeoutMs: 20, maxRetries: 0 });
+    await expect(transport.requestEnvelope("/x")).rejects.toBeInstanceOf(AemetNetworkError);
+  });
+
+  it("does not cut a slow body that keeps arriving", async () => {
+    const parts = ['{"descripcion":', '"exito",', '"estado":', "200", "}"];
+    const fetch: FetchLike = async () =>
+      new Response(
+        new ReadableStream({
+          async pull(controller) {
+            await new Promise((resolve) => setTimeout(resolve, 40));
+            const part = parts.shift();
+            if (part === undefined) controller.close();
+            else controller.enqueue(new TextEncoder().encode(part));
+          },
+        }),
+      );
+    const transport = buildTransport(fetch, { timeoutMs: 120, maxRetries: 0 });
+    await expect(transport.requestEnvelope("/x")).resolves.toMatchObject({ estado: 200 });
+  });
+
+  it("stops the download when the caller aborts", async () => {
+    const controller = new AbortController();
+    const pending = buildTransport(stalledBody()).requestEnvelope("/x", {
+      signal: controller.signal,
+    });
+    setTimeout(() => controller.abort(), 10);
+    await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+  });
+
+  it("sends nothing when the signal is already aborted", async () => {
+    const { fetch, calls } = mockFetch([]);
+    const signal = AbortSignal.abort();
+    await expect(buildTransport(fetch).requestEnvelope("/x", { signal })).rejects.toMatchObject({
+      name: "AbortError",
+    });
+    expect(calls).toEqual([]);
+  });
+});
+
+describe("Transport errors served in place of the data", () => {
+  const responses = () => [
+    { status: 200, body: { descripcion: "exito", estado: 200, datos: "https://x/d" } },
+    { status: 200, body: { descripcion: "datos expirados", estado: 404 } },
+  ];
+
+  it("throws them for JSON and for text", async () => {
+    await expect(buildTransport(mockFetch(responses()).fetch).request("/x")).rejects.toBeInstanceOf(
+      AemetNotFoundError,
+    );
+    await expect(
+      buildTransport(mockFetch(responses()).fetch).requestText("/x"),
+    ).rejects.toBeInstanceOf(AemetNotFoundError);
   });
 });

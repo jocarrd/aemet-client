@@ -12,7 +12,7 @@ questions about Spain's weather using real data from
 > sobre los datos abiertos de AEMET. Requiere Node.js 20.19 o superior.
 
 Built on top of [`aemet-client`](https://www.npmjs.com/package/aemet-client),
-the same TypeScript SDK that powers [snowy.es](https://snowy.es).
+a TypeScript SDK for the whole AEMET API by the same author.
 
 Runs **locally over stdio** — no hosted infrastructure, no shared API key.
 Every user supplies their own free AEMET key.
@@ -71,11 +71,11 @@ AEMET's official forecast for any of Spain's 8000+ municipalities.
 Active CAP (Common Alerting Protocol) warnings for an autonomous community
 or the whole country.
 
-| Argument      | Type                                             | Notes                                                  |
-| ------------- | ------------------------------------------------ | ------------------------------------------------------ |
-| `area`        | string                                           | `"Cataluña"`, `"Madrid"`, `"73"` (La Rioja), `"esp"` … |
-| `language`    | `"es" \| "en" \| "ca" \| "gl" \| "eu" \| "any"`  | Preferred warning language. Defaults to `"es"`         |
-| `minSeverity` | `"Minor" \| "Moderate" \| "Severe" \| "Extreme"` | Drop warnings below this threshold                     |
+| Argument      | Type                                             | Notes                                                                          |
+| ------------- | ------------------------------------------------ | ------------------------------------------------------------------------------ |
+| `area`        | string                                           | `"Cataluña"`, `"Madrid"`, `"76"` (La Rioja), `"esp"` …                         |
+| `language`    | `"es" \| "en" \| "ca" \| "gl" \| "eu" \| "any"`  | Preferred warning language. Defaults to `"es"`                                 |
+| `minSeverity` | `"Minor" \| "Moderate" \| "Severe" \| "Extreme"` | Lowest level, `"Moderate"` (yellow) by default. `"Minor"` is green: no warning |
 
 ### `get_nearest_observation`
 
@@ -162,11 +162,73 @@ regional background air, **not** urban air quality.
 Measurements carry AEMET's validation codes, and values flagged as invalid are
 labelled so a model does not quote them as real readings.
 
+### `get_text_forecast`
+
+The forecast AEMET's forecasters write, in Spanish, for Spain, a community, a
+province or an island. The answer says so when AEMET has not refreshed the text.
+
+| Argument | Type              | Notes                                                                                                                      |
+| -------- | ----------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `place`  | string (optional) | `"La Rioja"`, `"Tenerife"`, `"Andalucía"`, `"Haro"`. Without it, the whole of Spain                                        |
+| `period` | string (optional) | `"today"` (default), `"tomorrow"`, `"day_after_tomorrow"` or `"medium_range"`. The last two only for Spain and communities |
+
+### `get_weather_map`
+
+An official map, returned as an image.
+
+| Argument  | Type                   | Notes                                                                                                |
+| --------- | ---------------------- | ---------------------------------------------------------------------------------------------------- |
+| `product` | string                 | `"radar"`, `"lightning"`, `"fire_risk"`, `"surface_analysis"`, `"sea_temperature"` or `"vegetation"` |
+| `area`    | string (optional)      | Regional radar (`"zaragoza"`), or `"peninsula"` / `"canarias"` for the fire risk                     |
+| `day`     | integer 0-7 (optional) | Fire risk only, days ahead                                                                           |
+
+### `get_station_records`
+
+All-time records by month of the nearest station that has them, with their
+dates.
+
+| Argument   | Type              | Notes                                                    |
+| ---------- | ----------------- | -------------------------------------------------------- |
+| `location` | string            | Municipality name, INE code or decimal coordinate pair   |
+| `variable` | string (optional) | `"temperature"` (default), `"precipitation"` or `"wind"` |
+
+### `get_daily_extremes`
+
+Hottest, coldest, wettest and windiest stations of a past day. AEMET publishes
+these data about four days late.
+
+| Argument   | Type                    | Notes                              |
+| ---------- | ----------------------- | ---------------------------------- |
+| `date`     | string                  | `YYYY-MM-DD`                       |
+| `province` | string (optional)       | Limits the ranking to one province |
+| `limit`    | integer 1-20 (optional) | Stations per ranking, default 5    |
+
+### `get_warnings_history`
+
+Yellow, orange and red warnings AEMET issued on a past day, since 18 June 2018.
+
+| Argument      | Type              | Notes                                             |
+| ------------- | ----------------- | ------------------------------------------------- |
+| `date`        | string            | `YYYY-MM-DD`                                      |
+| `area`        | string            | Autonomous community or `"esp"`                   |
+| `minSeverity` | string (optional) | `"Moderate"` (default), `"Severe"` or `"Extreme"` |
+
+### Other tools
+
+| Tool                     | What it returns                                                                |
+| ------------------------ | ------------------------------------------------------------------------------ |
+| `get_avalanche_bulletin` | Avalanche bulletin for the Catalan or the Navarre and Aragon Pyrenees (`area`) |
+| `get_uv_index`           | Clear-sky maximum UV index near a `location`, up to 4 days ahead (`day`)       |
+| `get_solar_radiation`    | Radiation measured the day before at the station nearest to a `location`       |
+| `get_ozone_layer`        | Total ozone column and the latest ozone sondes                                 |
+| `get_municipality`       | Official name, INE code, altitude and population of a `location`               |
+
 ## Caching
 
 AEMET rate-limits its API and some responses are heavy: the station inventory
 alone is 926 entries, and the server reads it on every climate query. Responses
-are therefore cached in memory for **10 minutes** by default, per endpoint.
+are therefore cached in memory for **10 minutes** by default, per endpoint. Maps and warnings
+are always read live.
 
 Set `AEMET_CACHE_TTL` in the same `env` block as the API key to change it, in
 seconds, or to `0` to turn caching off:

@@ -66,7 +66,7 @@ describe("resolveCapArea", () => {
   });
 
   it("recognises 2-digit codes", () => {
-    expect(resolveCapArea("73").key).toBe("laRioja");
+    expect(resolveCapArea("76").key).toBe("laRioja");
     expect(resolveCapArea("69").key).toBe("cataluna");
   });
 

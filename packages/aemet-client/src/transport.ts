@@ -44,6 +44,8 @@ export interface EnvelopeResult<T> {
 
 const RETRYABLE_STATUS = new Set([408, 425, 429, 500, 502, 503, 504]);
 
+const MALFORMED_KEY_RE = /jwt/i;
+
 export class Transport {
   readonly #apiKey: string;
   readonly #baseUrl: string;
@@ -69,24 +71,43 @@ export class Transport {
   }
 
   async request<T>(endpoint: string, options: RequestOptions = {}): Promise<EnvelopeResult<T>> {
-    const cacheKey =
-      this.#cache && !options.skipCache ? this.#cacheKey(endpoint, options.query) : undefined;
-    if (cacheKey !== undefined && this.#cache) {
-      const cached = await this.#cache.adapter.get(cacheKey);
-      if (cached !== undefined) return cached as EnvelopeResult<T>;
-    }
-    const envelope = await this.requestEnvelope(endpoint, options);
-    const data = await this.resolveDatos<T>(envelope, options.signal);
-    const metadata =
-      envelope.metadatos !== undefined
-        ? await this.fetchExternal<unknown>(envelope.metadatos, options.signal)
-        : undefined;
-    const result: EnvelopeResult<T> =
-      metadata !== undefined ? { data, metadata, envelope } : { data, envelope };
-    if (cacheKey !== undefined && this.#cache) {
-      const ttl = options.cacheTtl ?? this.#cache.ttl;
-      await this.#cache.adapter.set(cacheKey, result, ttl);
-    }
+    return this.#cached(endpoint, options, async () => {
+      const envelope = await this.requestEnvelope(endpoint, options);
+      const data = await this.resolveDatos<T>(envelope, options.signal);
+      const metadata =
+        envelope.metadatos !== undefined
+          ? await this.fetchExternal<unknown>(envelope.metadatos, options.signal)
+          : undefined;
+      return metadata !== undefined ? { data, metadata, envelope } : { data, envelope };
+    });
+  }
+
+  async requestText(
+    endpoint: string,
+    options: RequestOptions = {},
+  ): Promise<EnvelopeResult<string>> {
+    return this.#cached(endpoint, options, async () => {
+      const envelope = await this.requestEnvelope(endpoint, options);
+      const url = requireDatos(envelope);
+      const response = await this.#fetchWithRetry(url, options.signal, url);
+      const data = await this.#readText(response, url);
+      const error = envelopeErrorIn(data, url);
+      if (error) throw error;
+      return { data, envelope };
+    });
+  }
+
+  async #cached<T>(
+    endpoint: string,
+    options: RequestOptions,
+    load: () => Promise<EnvelopeResult<T>>,
+  ): Promise<EnvelopeResult<T>> {
+    if (!this.#cache || options.skipCache) return load();
+    const key = this.#cacheKey(endpoint, options.query);
+    const cached = await this.#cache.adapter.get(key);
+    if (cached !== undefined) return cached as EnvelopeResult<T>;
+    const result = await load();
+    await this.#cache.adapter.set(key, result, options.cacheTtl ?? this.#cache.ttl);
     return result;
   }
 
@@ -121,13 +142,10 @@ export class Transport {
   }
 
   async resolveDatos<T>(envelope: AemetEnvelope, signal?: AbortSignal): Promise<T> {
-    if (!envelope.datos) {
-      throw new AemetInvalidResponseError("Envelope does not contain a `datos` URL.", {
-        description: envelope.descripcion,
-        status: envelope.estado,
-      });
-    }
-    return this.fetchExternal<T>(envelope.datos, signal);
+    const url = requireDatos(envelope);
+    const data = await this.fetchExternal<T>(url, signal);
+    if (isAemetEnvelope(data) && data.estado >= 400) throw mapEnvelopeError(data, url);
+    return data;
   }
 
   async fetchExternal<T>(url: string, signal?: AbortSignal): Promise<T> {
@@ -158,10 +176,11 @@ export class Transport {
   ): Promise<Response> {
     let attempt = 0;
     let lastError: unknown;
+    signal?.throwIfAborted();
     while (attempt <= this.#maxRetries) {
       try {
         const response = await this.#fetchOnce(url, signal);
-        if (RETRYABLE_STATUS.has(response.status) && attempt < this.#maxRetries) {
+        if (attempt < this.#maxRetries && (await isRetryable(response))) {
           const retryAfterMs = parseRetryAfter(response.headers.get("retry-after"));
           await sleep(retryAfterMs ?? this.#backoff(attempt), signal);
           attempt += 1;
@@ -169,7 +188,7 @@ export class Transport {
         }
         return response;
       } catch (error) {
-        if (isAbortError(error)) throw error;
+        if (signal?.aborted || isAbortError(error)) throw error;
         lastError = error;
         if (attempt >= this.#maxRetries) break;
         await sleep(this.#backoff(attempt), signal);
@@ -184,11 +203,16 @@ export class Transport {
 
   async #fetchOnce(url: string, externalSignal?: AbortSignal): Promise<Response> {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(new Error("timeout")), this.#timeoutMs);
+    const abortOnTimeout = () => controller.abort(new Error("timeout"));
+    let timeout = setTimeout(abortOnTimeout, this.#timeoutMs);
+    const restartTimeout = () => {
+      clearTimeout(timeout);
+      timeout = setTimeout(abortOnTimeout, this.#timeoutMs);
+    };
     const onExternalAbort = () => controller.abort(externalSignal?.reason);
     externalSignal?.addEventListener("abort", onExternalAbort);
     try {
-      return await this.#fetch(url, {
+      const response = await this.#fetch(url, {
         method: "GET",
         headers: {
           accept: "application/json",
@@ -197,9 +221,10 @@ export class Transport {
         },
         signal: controller.signal,
       });
+      return await bufferBody(response, controller.signal, restartTimeout);
     } catch (error) {
       if (externalSignal?.aborted) throw error;
-      if (controller.signal.aborted && isAbortError(error)) {
+      if (controller.signal.aborted) {
         throw new AemetNetworkError(`Request timed out after ${this.#timeoutMs}ms.`, {
           endpoint: url,
           cause: error,
@@ -212,9 +237,14 @@ export class Transport {
     }
   }
 
-  async #readJson(response: Response, endpoint: string): Promise<unknown> {
+  async #readText(response: Response, endpoint: string): Promise<string> {
     if (response.status === 401 || response.status === 403) {
-      throw new AemetAuthError({ endpoint, status: response.status });
+      const description = await readDescription(response);
+      throw new AemetAuthError({
+        endpoint,
+        status: response.status,
+        ...(description !== undefined ? { description } : {}),
+      });
     }
     if (response.status === 404) {
       throw new AemetNotFoundError({ endpoint, status: response.status });
@@ -230,6 +260,12 @@ export class Transport {
     if (response.status >= 500) {
       throw new AemetServerError({ endpoint, status: response.status });
     }
+    if (!response.ok) {
+      throw new AemetError(`Request failed with status ${response.status}.`, {
+        endpoint,
+        status: response.status,
+      });
+    }
     const text = await readBodyText(response);
     if (!text) {
       throw new AemetInvalidResponseError("Empty response body.", {
@@ -237,6 +273,11 @@ export class Transport {
         status: response.status,
       });
     }
+    return text;
+  }
+
+  async #readJson(response: Response, endpoint: string): Promise<unknown> {
+    const text = await this.#readText(response, endpoint);
     try {
       return JSON.parse(text) as unknown;
     } catch (cause) {
@@ -255,6 +296,75 @@ export class Transport {
   }
 }
 
+async function bufferBody(
+  response: Response,
+  signal: AbortSignal,
+  onProgress: () => void,
+): Promise<Response> {
+  if (!response.body) return response;
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  let rejectOnAbort: () => void = () => undefined;
+  const aborted = new Promise<never>((_, reject) => {
+    rejectOnAbort = () => reject(signal.reason);
+    if (signal.aborted) rejectOnAbort();
+    else signal.addEventListener("abort", rejectOnAbort, { once: true });
+  });
+  try {
+    for (;;) {
+      onProgress();
+      const { done, value } = await Promise.race([reader.read(), aborted]);
+      if (done) break;
+      chunks.push(value);
+      size += value.length;
+    }
+  } catch (error) {
+    reader.cancel(error).catch(() => undefined);
+    throw error;
+  } finally {
+    signal.removeEventListener("abort", rejectOnAbort);
+  }
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.length;
+  }
+  return new Response(bytes, {
+    status: response.status,
+    statusText: response.statusText,
+    headers: response.headers,
+  });
+}
+
+function requireDatos(envelope: AemetEnvelope): string {
+  if (!envelope.datos) {
+    throw new AemetInvalidResponseError("Envelope does not contain a `datos` URL.", {
+      description: envelope.descripcion,
+      status: envelope.estado,
+    });
+  }
+  return envelope.datos;
+}
+
+async function isRetryable(response: Response): Promise<boolean> {
+  if (RETRYABLE_STATUS.has(response.status)) return true;
+  if (response.status !== 401) return false;
+  const description = await readDescription(response.clone());
+  return !MALFORMED_KEY_RE.test(description ?? "");
+}
+
+async function readDescription(response: Response): Promise<string | undefined> {
+  try {
+    const body: unknown = JSON.parse(await readBodyText(response));
+    const description = (body as { descripcion?: unknown } | null)?.descripcion;
+    return typeof description === "string" ? description : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 async function readBodyText(response: Response): Promise<string> {
   const contentType = response.headers.get("content-type") ?? "";
   const charset = contentType
@@ -269,6 +379,18 @@ async function readBodyText(response: Response): Promise<string> {
     return new TextDecoder(charset, { fatal: false }).decode(bytes);
   } catch {
     return new TextDecoder("utf-8").decode(bytes);
+  }
+}
+
+export function envelopeErrorIn(text: string, endpoint: string): AemetError | undefined {
+  if (!text.trimStart().startsWith("{")) return undefined;
+  try {
+    const body: unknown = JSON.parse(text);
+    return isAemetEnvelope(body) && body.estado >= 400
+      ? mapEnvelopeError(body, endpoint)
+      : undefined;
+  } catch {
+    return undefined;
   }
 }
 

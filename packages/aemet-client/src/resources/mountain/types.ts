@@ -1,3 +1,5 @@
+import type { TextBulletin } from "../../utils/bulletin.js";
+
 export const MOUNTAIN_AREAS = {
   picosDeEuropa: "peu1",
   pirineoNavarro: "nav1",
@@ -46,3 +48,12 @@ export interface MountainBulletin {
   origen: MountainOrigin;
   seccion: MountainBulletinSection[];
 }
+
+export const AVALANCHE_AREAS = {
+  pirineoCatalan: "0",
+  pirineoNavarroYAragones: "1",
+} as const;
+
+export type AvalancheArea = (typeof AVALANCHE_AREAS)[keyof typeof AVALANCHE_AREAS];
+
+export type AvalancheBulletin = TextBulletin;

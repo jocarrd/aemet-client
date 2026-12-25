@@ -13,6 +13,15 @@ describe("municipality dataset", () => {
     expect(MUNICIPALITIES.length).toBeGreaterThan(5000);
   });
 
+  it("only holds municipalities, each with its own name", () => {
+    const names = new Map(MUNICIPALITIES.map((m) => [m.ineCode, m.name]));
+    expect(names.get("08114")).toBe("Martorell");
+    expect(names.get("48090")).toBe("Balmaseda");
+    expect(names.get("08302")).toBe("Vilanova del Camí");
+    expect(names.has("28501")).toBe(false);
+    expect(MUNICIPALITIES.filter((m) => m.name === "Sevilla")).toHaveLength(1);
+  });
+
   it("contains Madrid with the canonical INE code", () => {
     const madrid = findMunicipalityByCode("28079");
     expect(madrid?.name).toBe("Madrid");
@@ -65,6 +74,19 @@ describe("findMunicipalitiesByName", () => {
   it("is accent and case insensitive", () => {
     expect(findMunicipalitiesByName("logrono")[0]?.name).toBe("Logroño");
     expect(findMunicipalitiesByName("MADRID")[0]?.name).toBe("Madrid");
+  });
+
+  it("finds official names in the co-official languages", () => {
+    const codeOf = (name: string) => findMunicipalitiesByName(name)[0]?.ineCode;
+    expect(codeOf("Lleida")).toBe("25120");
+    expect(codeOf("Donostia")).toBe("20069");
+    expect(codeOf("A Coruña")).toBe("15030");
+    expect(codeOf("L'Hospitalet de Llobregat")).toBe("08101");
+  });
+
+  it("puts the most populated match first", () => {
+    expect(findMunicipalitiesByName("Palma")[0]?.ineCode).toBe("07040");
+    expect(findMunicipalitiesByName("Castellón")[0]?.ineCode).toBe("12040");
   });
 
   it("respects limit", () => {

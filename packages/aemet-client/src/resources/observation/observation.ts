@@ -1,9 +1,14 @@
-import { AemetError } from "../../errors.js";
 import type { RequestOptions } from "../../transport.js";
+import { readArchive } from "../../utils/archive.js";
+import { assertIdema, assertOneOf } from "../../utils/assert.js";
 import { Resource } from "../base.js";
+import {
+  MESSAGE_TYPES,
+  toMessageFiles,
+  type MessageType,
+  type ObservationMessageFile,
+} from "./messages.js";
 import type { IdemaCode, StationObservation } from "./types.js";
-
-const IDEMA_RE = /^[A-Z0-9]{3,6}$/i;
 
 export class ObservationResource extends Resource {
   async allStations(options: RequestOptions = {}): Promise<StationObservation[]> {
@@ -22,12 +27,16 @@ export class ObservationResource extends Resource {
     );
     return data;
   }
-}
-
-function assertIdema(idema: string): void {
-  if (!IDEMA_RE.test(idema)) {
-    throw new AemetError(
-      `Invalid station idema: ${JSON.stringify(idema)}. Expected 3-6 alphanumeric characters, e.g. "1387".`,
+  async messages(
+    type: MessageType,
+    options: RequestOptions = {},
+  ): Promise<ObservationMessageFile[]> {
+    assertOneOf(type, Object.values(MESSAGE_TYPES), "message type");
+    const { bytes } = await this.file(
+      `/observacion/convencional/mensajes/tipomensaje/${type}`,
+      "Observation messages",
+      options,
     );
+    return toMessageFiles(await readArchive(bytes));
   }
 }

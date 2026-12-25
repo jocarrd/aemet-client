@@ -12,7 +12,7 @@ respondan preguntas sobre el tiempo en España con datos reales de
 > AEMET. Requiere Node.js 20.19 o superior.
 
 Está construido sobre [`aemet-client`](https://www.npmjs.com/package/aemet-client),
-el mismo SDK de TypeScript que mueve [snowy.es](https://snowy.es).
+un SDK de TypeScript para toda la API de AEMET, del mismo autor.
 
 Se ejecuta **en local por stdio**, sin infraestructura alojada ni API key
 compartida. Cada usuario pone la suya, que es gratuita.
@@ -72,11 +72,11 @@ España.
 Avisos CAP (Common Alerting Protocol) activos en una comunidad autónoma o en
 toda España.
 
-| Argumento     | Tipo                                             | Notas                                                 |
-| ------------- | ------------------------------------------------ | ----------------------------------------------------- |
-| `area`        | string                                           | `"Cataluña"`, `"Madrid"`, `"73"` (La Rioja), `"esp"`… |
-| `language`    | `"es" \| "en" \| "ca" \| "gl" \| "eu" \| "any"`  | Idioma preferido del aviso. `"es"` por defecto        |
-| `minSeverity` | `"Minor" \| "Moderate" \| "Severe" \| "Extreme"` | Descarta los avisos por debajo de ese umbral          |
+| Argumento     | Tipo                                             | Notas                                                                               |
+| ------------- | ------------------------------------------------ | ----------------------------------------------------------------------------------- |
+| `area`        | string                                           | `"Cataluña"`, `"Madrid"`, `"76"` (La Rioja), `"esp"`…                               |
+| `language`    | `"es" \| "en" \| "ca" \| "gl" \| "eu" \| "any"`  | Idioma preferido del aviso. `"es"` por defecto                                      |
+| `minSeverity` | `"Minor" \| "Moderate" \| "Severe" \| "Extreme"` | Nivel mínimo, `"Moderate"` (amarillo) por defecto. `"Minor"` es el verde: sin aviso |
 
 ### `get_nearest_observation`
 
@@ -169,12 +169,76 @@ Las medidas llevan los códigos de validación de AEMET, y los valores marcados
 como inválidos van etiquetados para que un modelo no los cite como lecturas
 buenas.
 
+### `get_text_forecast`
+
+La predicción que escriben los predictores de AEMET para España, una comunidad,
+una provincia o una isla. La respuesta avisa cuando AEMET no ha renovado el
+texto.
+
+| Argumento | Tipo              | Notas                                                                                                                             |
+| --------- | ----------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `place`   | string (opcional) | `"La Rioja"`, `"Tenerife"`, `"Andalucía"`, `"Haro"`. Sin él, toda España                                                          |
+| `period`  | string (opcional) | `"today"` (por defecto), `"tomorrow"`, `"day_after_tomorrow"` o `"medium_range"`. Los dos últimos, solo para España y comunidades |
+
+### `get_weather_map`
+
+Un mapa oficial, devuelto como imagen.
+
+| Argumento | Tipo                  | Notas                                                                                                                              |
+| --------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `product` | string                | `"radar"`, `"lightning"` (rayos), `"fire_risk"` (incendios), `"surface_analysis"` (isobaras), `"sea_temperature"` o `"vegetation"` |
+| `area`    | string (opcional)     | Radar regional (`"zaragoza"`), o `"peninsula"` / `"canarias"` para el riesgo de incendio                                           |
+| `day`     | entero 0-7 (opcional) | Solo para incendios, días de adelanto                                                                                              |
+
+### `get_station_records`
+
+Récords históricos por mes de la estación más cercana que los tenga, con su
+fecha.
+
+| Argumento  | Tipo              | Notas                                                          |
+| ---------- | ----------------- | -------------------------------------------------------------- |
+| `location` | string            | Nombre de municipio, código INE o par de coordenadas decimales |
+| `variable` | string (opcional) | `"temperature"` (por defecto), `"precipitation"` o `"wind"`    |
+
+### `get_daily_extremes`
+
+Las estaciones más cálidas, frías, lluviosas y ventosas de un día pasado. AEMET
+publica estos datos con unos cuatro días de retraso.
+
+| Argumento  | Tipo                   | Notas                                       |
+| ---------- | ---------------------- | ------------------------------------------- |
+| `date`     | string                 | `YYYY-MM-DD`                                |
+| `province` | string (opcional)      | Limita la clasificación a una provincia     |
+| `limit`    | entero 1-20 (opcional) | Estaciones por clasificación, 5 por defecto |
+
+### `get_warnings_history`
+
+Los avisos amarillos, naranjas y rojos que AEMET emitió un día pasado, desde el
+18 de junio de 2018.
+
+| Argumento     | Tipo              | Notas                                                |
+| ------------- | ----------------- | ---------------------------------------------------- |
+| `date`        | string            | `YYYY-MM-DD`                                         |
+| `area`        | string            | Comunidad autónoma o `"esp"`                         |
+| `minSeverity` | string (opcional) | `"Moderate"` (por defecto), `"Severe"` o `"Extreme"` |
+
+### Otras herramientas
+
+| Herramienta              | Qué devuelve                                                                         |
+| ------------------------ | ------------------------------------------------------------------------------------ |
+| `get_avalanche_bulletin` | Boletín de aludes del Pirineo catalán o del navarro y aragonés (`area`)              |
+| `get_uv_index`           | Índice UV máximo con cielo despejado cerca de `location`, hasta 4 días vista (`day`) |
+| `get_solar_radiation`    | Radiación medida el día anterior en la estación más cercana a `location`             |
+| `get_ozone_layer`        | Columna total de ozono y los últimos sondeos                                         |
+| `get_municipality`       | Nombre oficial, código INE, altitud y población de `location`                        |
+
 ## Caché
 
 La API de AEMET tiene rate-limit y algunas respuestas pesan. El inventario de
 estaciones son 926 entradas y el servidor lo lee en cada consulta
 climatológica, así que las respuestas se guardan en memoria durante
-**10 minutos** por defecto, por endpoint.
+**10 minutos** por defecto, por endpoint. Los mapas y los avisos se leen siempre
+en directo.
 
 Para cambiarlo, pon `AEMET_CACHE_TTL` en el mismo bloque `env` que la API key,
 en segundos, o a `0` para desactivar la caché:

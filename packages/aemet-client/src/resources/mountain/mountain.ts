@@ -1,8 +1,13 @@
 import { AemetError } from "../../errors.js";
 import type { RequestOptions } from "../../transport.js";
+import { assertOneOf } from "../../utils/assert.js";
+import { parseTextBulletin } from "../../utils/bulletin.js";
 import { Resource } from "../base.js";
 import {
+  AVALANCHE_AREAS,
   MOUNTAIN_AREAS,
+  type AvalancheArea,
+  type AvalancheBulletin,
   type MountainArea,
   type MountainBulletin,
   type MountainDay,
@@ -33,6 +38,15 @@ export class MountainResource extends Resource {
       options,
     );
     return data;
+  }
+
+  async avalanche(area: AvalancheArea, options: RequestOptions = {}): Promise<AvalancheBulletin> {
+    assertOneOf(area, Object.values(AVALANCHE_AREAS), "avalanche area");
+    const { data } = await this.transport.requestText(
+      `/prediccion/especifica/nivologica/${area}`,
+      options,
+    );
+    return parseTextBulletin(data);
   }
 }
 

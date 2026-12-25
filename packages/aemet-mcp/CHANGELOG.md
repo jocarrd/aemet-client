@@ -5,6 +5,30 @@ All notable changes to `aemet-mcp` are documented here. This project follows
 
 ## [Unreleased]
 
+## [0.4.0] — 2026-12-26
+
+### Fixed
+
+- **`get_warnings` returned the warnings of another region** for 11 of the 18
+  autonomous communities: asking for La Rioja gave those of Murcia.
+- **`get_nearest_observation` returned the oldest reading** of the station, about
+  11 hours old, instead of the latest one.
+- `get_warnings` no longer presents AEMET's green bulletins as active warnings.
+  Pass `minSeverity: "Minor"` to see them.
+- Municipalities resolve by their official name ("Lleida", "Donostia",
+  "Ourense"), and between equally good matches the most populated one wins.
+
+### Added
+
+- `get_text_forecast`, `get_weather_map` (returns an image),
+  `get_station_records`, `get_daily_extremes`, `get_warnings_history`,
+  `get_avalanche_bulletin`, `get_uv_index`, `get_solar_radiation`,
+  `get_ozone_layer` and `get_municipality`.
+
+### Dependencies
+
+- `aemet-client` 0.6.0.
+
 ## [0.3.4] — 2026-12-25
 
 ### Dependencies
