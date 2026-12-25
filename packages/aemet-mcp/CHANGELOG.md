@@ -5,6 +5,13 @@ All notable changes to `aemet-mcp` are documented here. This project follows
 
 ## [Unreleased]
 
+## [0.3.4] — 2026-12-25
+
+### Dependencies
+
+- `@modelcontextprotocol/sdk` 1.32.1 → 1.32.3.
+- `aemet-client` 0.5.2, which updates `fast-xml-parser` to 5.12.2.
+
 ## [0.3.3] — 2026-10-22
 
 ### Dependencies
