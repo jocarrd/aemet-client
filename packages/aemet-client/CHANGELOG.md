@@ -15,7 +15,7 @@ below 1.0, breaking changes land in minor releases.
 
 ### Changed
 
-- The package no longer ships source maps: it unpacks to 2.8 MB, down from 8.8.
+- The package no longer ships source maps: it unpacks to 2.9 MB, down from 8.8.
 
 ## [0.6.0] — 2026-12-26
 

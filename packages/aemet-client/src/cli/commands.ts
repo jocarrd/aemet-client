@@ -215,7 +215,7 @@ const beach: Command = async (ctx) => {
     stdout.write("No beach forecast data.\n");
     return;
   }
-  stdout.write(`${place.name}, ${place.municipality} (${place.id})\n`);
+  stdout.write(`${place.label}\n`);
   for (const day of first.prediccion.dia) {
     const air = `air ${day.tMaxima.valor1}°`;
     const water = `water ${day.tAgua.valor1}°`;

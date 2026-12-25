@@ -19,7 +19,7 @@ export function findBeaches(query: string, place?: string): Beach[] {
   if (BEACH_CODE_RE.test(input)) return BEACHES.filter((b) => b.id === input);
   const [name = "", ...rest] = input.split(",").map((part) => part.trim());
   const scope = place?.trim() || rest.join(", ");
-  if (!name && !scope) return [];
+  if (!normalize(name) && !normalize(scope)) return [];
   if (scope) return matchByName(findBeachesByPlace(scope), name);
   const matches = matchByName(BEACHES, name);
   return matches.length > 0 ? matches : findBeachesByPlace(name);

@@ -9,8 +9,8 @@ All notable changes to `aemet-mcp` are documented here. This project follows
 
 ### Changed
 
-- The beach list and its search now come from `aemet-client` 0.7.0. The answers
-  are the same.
+- The beach list and its search now come from `aemet-client` 0.7.0. It finds
+  the same beaches.
 - The package no longer ships source maps.
 
 ## [0.4.0] — 2026-12-26

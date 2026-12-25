@@ -23,6 +23,7 @@ describe("findBeaches", () => {
     expect(codes("0000000")).toEqual([]);
     expect(codes("Atlantis")).toEqual([]);
     expect(codes("  ")).toEqual([]);
+    expect(codes("!!!")).toEqual([]);
     expect(codes("La Concha, Soria")).toEqual([]);
   });
 

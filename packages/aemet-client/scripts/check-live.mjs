@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 import { appendFileSync, writeFileSync } from "node:fs";
-import { AemetClient } from "../dist/index.js";
+import { AemetClient, AemetInvalidResponseError, AemetNotFoundError } from "../dist/index.js";
 
 const SPEC_URL = "https://opendata.aemet.es/AEMET_OpenData_specification.json";
+const SPEC_TRIES = 3;
 const PAUSE_MS = 2_000;
 const RETRY_WAIT_MS = Number(process.env.CHECK_RETRY_WAIT_MS ?? 5 * 60_000);
 const REPORT_FILE = process.env.CHECK_REPORT_FILE;
@@ -16,7 +17,6 @@ const beachSeason = daysAgo(0).slice(5) >= "05-20" && daysAgo(0).slice(5) <= "09
 const filled = (value) => Array.isArray(value) && value.length > 0;
 const hasText = (value) => value.text.length > 0;
 const isImage = (value) => value.contentType.startsWith("image/");
-const isUrl = (value) => value.url.startsWith("http");
 
 const text = (scope, area, period, issued = false) => ({
   route: `/prediccion/${scope}/${period}${area ? `/{${scope}}` : ""}${issued ? "/elaboracion/{fecha}" : ""}`,
@@ -191,8 +191,8 @@ const CHECKS = [
   { route: "/mapasygraficos/analisis", run: (c) => c.maps.analysisImage(), ok: isImage },
   {
     route: "/mapasygraficos/mapassignificativos/fecha/{fecha}/{ambito}/{dia}",
-    run: (c) => c.maps.significantMapUrl(daysAgo(0), "esp", "c"),
-    ok: isUrl,
+    run: (c) => c.maps.significantMapImage(daysAgo(0), "esp", "c"),
+    ok: isImage,
   },
   {
     route: "/incendios/mapasriesgo/estimado/area/{area}",
@@ -242,67 +242,64 @@ const CHECKS = [
   },
 ];
 
-const client = new AemetClient({ timeoutMs: 60_000 });
-const results = await runAll(CHECKS);
-const failed = results.filter((r) => r.error && !r.check.mayBeMissing);
+const client = new AemetClient({ timeoutMs: 45_000, maxRetries: 1 });
+const results = new Map();
+writeReport(["The check did not finish."]);
+
+await runAll(CHECKS);
+const failed = CHECKS.filter((check) => results.get(check)?.broken);
 if (failed.length > 0) {
   console.log(`\nRepeating ${failed.length} checks in ${RETRY_WAIT_MS / 1000} s\n`);
   await sleep(RETRY_WAIT_MS);
-  for (const second of await runAll(failed.map((r) => r.check))) {
-    results[results.findIndex((r) => r.check === second.check)] = second;
-  }
+  await runAll(failed);
 }
 
-const broken = results.filter((r) => r.error && !r.check.mayBeMissing);
-const missing = results.filter((r) => r.error && r.check.mayBeMissing);
-const spec = await compareSpecification();
-const report = [
-  `${results.length - broken.length - missing.length} of ${results.length} routes work.`,
-  ...section(
-    "Broken routes",
-    broken.map((r) => `\`${r.check.route}\`: ${r.error}`),
-  ),
-  ...section("Changes in AEMET's specification", spec),
-  ...section(
-    "Known gaps, not counted as failures",
-    missing.map((r) => `\`${r.check.route}\`: ${r.check.mayBeMissing}`),
-  ),
-].join("\n");
-
+const specification = await compareSpecification();
+const report = writeReport(specification);
 console.log(`\n${report}`);
-if (REPORT_FILE) writeFileSync(REPORT_FILE, `${report}\n`);
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, report);
-process.exitCode = broken.length > 0 || spec.length > 0 ? 1 : 0;
+const broken = [...results.values()].some((result) => result.broken);
+process.exitCode = broken || specification.length > 0 ? 1 : 0;
 
 async function runAll(checks) {
-  const done = [];
   for (const check of checks) {
-    const error = await attempt(check);
-    console.log(`${error ? (check.mayBeMissing ? "gap " : "FAIL") : "ok  "} ${check.route}`);
-    if (error) console.log(`     ${error}`);
-    done.push({ check, error });
+    const result = await attempt(check);
+    results.set(check, result);
+    console.log(`${result.broken ? "FAIL" : result.error ? "gap " : "ok  "} ${check.route}`);
+    if (result.error) console.log(`     ${result.error}`);
+    writeReport(["The check did not finish."]);
     await sleep(PAUSE_MS);
   }
-  return done;
 }
 
-async function attempt({ run, ok }) {
+async function attempt({ run, ok, mayBeMissing }) {
   try {
     const value = await run(client);
-    return ok(value) ? undefined : "the answer does not have the expected content";
+    return ok(value)
+      ? { broken: false }
+      : { broken: true, error: "the answer does not have the expected content" };
   } catch (error) {
-    return [error.name, error.message, error.description].filter(Boolean).join(": ");
+    const absent =
+      error instanceof AemetNotFoundError ||
+      (error instanceof AemetInvalidResponseError && /empty/i.test(error.message));
+    return {
+      broken: !(mayBeMissing && absent),
+      error: [error.name, error.message, error.description].filter(Boolean).join(": "),
+    };
   }
 }
 
 async function compareSpecification() {
   let paths;
-  try {
-    const response = await fetch(SPEC_URL, { signal: AbortSignal.timeout(60_000) });
-    paths = Object.keys((await response.json()).paths);
-  } catch (error) {
-    console.log(`Specification not available: ${error.message}`);
-    return [];
+  for (let tries = 1; !paths; tries += 1) {
+    try {
+      const response = await fetch(SPEC_URL, { signal: AbortSignal.timeout(45_000) });
+      if (!response.ok) throw new Error(`status ${response.status}`);
+      paths = Object.keys((await response.json()).paths);
+    } catch (error) {
+      if (tries === SPEC_TRIES) return [`the specification could not be read: ${error.message}`];
+      await sleep(PAUSE_MS * 5);
+    }
   }
   const shape = (path) => path.replace(/^\/api/, "").replace(/\{[^}]*\}/g, "{}");
   const published = new Map(paths.map((path) => [shape(path), path]));
@@ -311,6 +308,29 @@ async function compareSpecification() {
     ...[...published].filter(([key]) => !known.has(key)).map(([, path]) => `new: \`${path}\``),
     ...[...known].filter(([key]) => !published.has(key)).map(([, path]) => `gone: \`${path}\``),
   ];
+}
+
+function writeReport(specificationLines) {
+  const entries = [...results];
+  const working = entries.filter(([, result]) => !result.error).length;
+  const lines = [
+    `${working} of ${CHECKS.length} routes work.`,
+    ...section(
+      "Broken routes",
+      entries
+        .filter(([, result]) => result.broken)
+        .map(([check, result]) => `\`${check.route}\`: ${result.error}`),
+    ),
+    ...section("AEMET's specification", specificationLines),
+    ...section(
+      "Known gaps, not counted as failures",
+      entries
+        .filter(([, result]) => result.error && !result.broken)
+        .map(([check, result]) => `\`${check.route}\`: ${check.mayBeMissing} (${result.error})`),
+    ),
+  ].join("\n");
+  if (REPORT_FILE) writeFileSync(REPORT_FILE, `${lines}\n`);
+  return lines;
 }
 
 function section(title, lines) {

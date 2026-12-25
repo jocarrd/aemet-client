@@ -315,6 +315,11 @@ describe("CLI", () => {
     expect(paths).toEqual(["/prediccion/especifica/playa/3908503"]);
   });
 
+  it("beach passes on a code that is not in the list yet", async () => {
+    const { paths } = await runWith(["beach", "3908599"], () => []);
+    expect(paths).toEqual(["/prediccion/especifica/playa/3908599"]);
+  });
+
   it("beach lists the candidates of a repeated name", async () => {
     const { code, err, paths } = await runWith(["beach", "La Concha"], () => []);
     expect(code).toBe(1);

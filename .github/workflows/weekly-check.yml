@@ -44,6 +44,7 @@ jobs:
         run: pnpm --filter aemet-client build
 
       - name: Check every route
+        timeout-minutes: 30
         env:
           AEMET_API_KEY: ${{ secrets.AEMET_API_KEY }}
           CHECK_REPORT_FILE: ${{ runner.temp }}/report.md
@@ -56,7 +57,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
           REPORT: ${{ runner.temp }}/report.md
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          TITLE: "AEMET changed or stopped serving some routes"
+          TITLE: "The weekly AEMET check failed"
         run: |
           [ -s "$REPORT" ] || echo "The check failed before finishing." > "$REPORT"
           printf '\n[Full log](%s)\n' "$RUN_URL" >> "$REPORT"

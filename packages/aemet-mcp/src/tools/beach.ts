@@ -91,7 +91,7 @@ export function resolveBeach(input: string, scopeInput?: string): Beach {
   if (matches.length > 1) {
     throw new ResolutionError(
       ambiguityMessage(trimmed, matches),
-      "Repeat with the 7-digit code, or add the municipality.",
+      "Repeat with one of the beach names above and add the municipality, or use the 7-digit code.",
     );
   }
   if (isCode) {
