@@ -19,7 +19,8 @@ const NAME_FIXES = {
   46257: "Villanueva de Castellón",
 };
 const EXTRA = [{ ineCode: "15902", name: "Oza-Cesuras", lat: 43.21611, lon: -8.18556 }];
-const MERGED_AWAY = new Set(["36011"]);
+const MERGED_AWAY = new Set(["36011", "36012"]);
+const MISSING_IN_REGISTER = new Set(["18077", "18106"]);
 const FIRST_MODERN_CODE = 900;
 const MAX_COORDINATE_GAP = 0.2;
 
@@ -36,7 +37,12 @@ const current = new Map(
 
 const codes = [...new Set([...current.keys(), ...official.keys()])]
   .filter((code) => !MERGED_AWAY.has(code))
-  .filter((code) => official.has(code) || Number(code.slice(2)) >= FIRST_MODERN_CODE)
+  .filter(
+    (code) =>
+      official.has(code) ||
+      MISSING_IN_REGISTER.has(code) ||
+      Number(code.slice(2)) >= FIRST_MODERN_CODE,
+  )
   .sort();
 
 const merged = codes.map((code) => {

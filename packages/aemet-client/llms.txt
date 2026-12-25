@@ -30,7 +30,7 @@ the JavaScript ecosystem.
 - A CLI (`npx aemet-client …`) that takes places by name: forecast, text,
   warnings, uv, avalanche, beach, station, stations, climate, records, radar
   and map.
-- An embedded INE municipality dataset (every Spanish municipality, 8131 entries) exposed at
+- An embedded INE municipality dataset (every Spanish municipality, 8132 entries) exposed at
   `aemet-client/data` with helpers: `findNearestMunicipality`,
   `findMunicipalitiesByName`, `findMunicipalitiesByProvince`,
   `findMunicipalityByCode`.

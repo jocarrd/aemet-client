@@ -42,7 +42,7 @@ API keys are free at https://opendata.aemet.es/centrodedescargas/altaUsuario.
 
 ## Tools
 
-- `get_forecast` — daily or hourly forecast for any of Spain's 8131
+- `get_forecast` — daily or hourly forecast for any of Spain's 8132
   municipalities. Accepts a name (`"Madrid"`, `"Logroño"`, `"Barcelona"`,
   with or without accents) or a 5-digit INE code (`"28079"`). Daily mode
   returns 1-7 days of temperature, sky state, precipitation probability,

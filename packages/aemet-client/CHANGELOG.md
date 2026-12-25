@@ -16,8 +16,8 @@ them were checked against the live API.
   match the zones AEMET sends. `ceutaMelilla` is replaced by `ceuta` and
   `melilla`, which are separate areas. **If you copied a code by hand, check
   it.**
-- **`aemet-client/data`**: 60 entries that AEMET does not serve are gone, such as
-  former municipalities and shared pastures.
+- **`aemet-client/data`**: 52 entries that are not municipalities today are gone, such
+  as merged towns and shared pastures.
 
 ### Added
 
@@ -43,6 +43,10 @@ them were checked against the live API.
   with a key past its renewal date and accepts the next one. The error now
   carries AEMET's explanation.
 - `municipalDaily` returned names with a broken encoding ("LogroÃ±o").
+- `timeoutMs` and `signal` also cover the download of the body. The timeout
+  counts from the last data received, so long downloads are not cut.
+- An error that AEMET serves in place of the data is thrown instead of returned.
+- Impossible dates such as `2026-13-45` are rejected before the request.
 - Images report their real type. AEMET labels some GIFs as JSON.
 - The dataset was missing Martorell and Balmaseda, and five municipalities had
   the wrong name.

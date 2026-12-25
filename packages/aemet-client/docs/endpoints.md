@@ -66,8 +66,8 @@ the response shape returned after the envelope is resolved.
 ### `allStations()`
 
 - **Endpoint:** `GET /observacion/convencional/todas`
-- **Returns:** `StationObservation[]` — last reading from every reporting
-  station in the network.
+- **Returns:** `StationObservation[]` — the last 12 hourly readings
+  of every reporting station, oldest first.
 - Each station carries `idema`, `lat`, `lon`, `alt`, `ubi` (location name) and
   `fint` (reading timestamp), plus SYNOP fields. Optional fields are absent
   when the station does not report that variable.
@@ -76,8 +76,8 @@ the response shape returned after the envelope is resolved.
 
 - **Endpoint:** `GET /observacion/convencional/datos/estacion/{idema}`
 - **Argument:** 3 to 6 alphanumeric chars (e.g. `"1387"`, `"C649I"`)
-- **Returns:** `StationObservation[]` — last 24 hours, one entry per
-  observation slot (usually every 10 minutes).
+- **Returns:** `StationObservation[]` — the last 12 hours, one entry per
+  hour, oldest first.
 
 ### `messages(type)`
 
@@ -107,7 +107,8 @@ the response shape returned after the envelope is resolved.
 ### `archive(from, to)`
 
 - **Endpoint:** `GET /avisos_cap/archivo/fechaini/{from}/fechafin/{to}`
-- **Arguments:** two dates, from 2018-06-18 onwards.
+- **Arguments:** two dates, from 2018-06-18 onwards. A `to` without a time
+  includes that whole day.
 - **Returns:** `CapArchiveFile[]` — one entry per issue, each with around 300
   documents. `read(filter?)` unpacks it, and the optional filter receives the
   file name, which carries the zone (`_AFAZ76…` is La Rioja).

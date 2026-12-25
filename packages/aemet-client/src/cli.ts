@@ -30,7 +30,7 @@ Forecasts:
   beach <code>                  Beach forecast, by 7-digit AEMET code
 
 Observations and climate:
-  station <place|idema>         Last 24 h at a station, or the nearest one
+  station <place|idema>         Last 12 h at a station, or the nearest one
   stations                      Every reporting station
   climate <place|idema>         Daily climate values
                                   --from, --to    YYYY-MM-DD (required)

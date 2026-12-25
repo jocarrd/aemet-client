@@ -65,7 +65,7 @@ npx aemet-client forecast Logroño
 npx aemet-client forecast Lleida --hourly
 npx aemet-client text "La Rioja" --period tomorrow   # written by AEMET's forecasters
 npx aemet-client warnings Galicia
-npx aemet-client station Haro                        # nearest station, last 24 h
+npx aemet-client station Haro                        # nearest station, last 12 h
 npx aemet-client records Logroño                     # all-time records by month
 npx aemet-client climate Madrid --from 2026-01-01 --to 2026-01-31
 npx aemet-client map lightning --download > lightning.gif
@@ -200,7 +200,7 @@ const lat = parseAemetCoordinate("402411N");
 
 ### Embedded municipality dataset
 
-`aemet-client/data` ships every Spanish municipality (8131 entries — INE code, name,
+`aemet-client/data` ships every Spanish municipality (8132 entries — INE code, name,
 official names, coordinates and population) so you can resolve coords → municipality without an
 extra service:
 

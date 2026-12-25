@@ -84,7 +84,7 @@ describe("warnings archive", () => {
     });
     const [file, ...rest] = await client.warnings.archive("2026-12-22", "2026-12-23");
     expect(paths).toEqual([
-      "/avisos_cap/archivo/fechaini/2026-12-22T00:00:00UTC/fechafin/2026-12-23T00:00:00UTC",
+      "/avisos_cap/archivo/fechaini/2026-12-22T00:00:00UTC/fechafin/2026-12-23T23:59:59UTC",
     ]);
     expect(rest).toEqual([]);
     expect(file?.issuedAt).toBe("2026-12-22T07:27:14Z");

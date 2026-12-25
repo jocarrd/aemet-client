@@ -9,7 +9,7 @@ import {
   type FireRiskDay,
 } from "aemet-client";
 import { ResolutionError, normalize } from "../resolve.js";
-import { resolutionErrorContent, type ToolResult } from "./shared.js";
+import { errorContent, resolutionErrorContent, type ToolResult } from "./shared.js";
 
 const inputSchema = {
   product: z
@@ -50,6 +50,9 @@ export function registerWeatherMapTool(server: McpServer, client: AemetClient): 
       try {
         const { title, load } = mapRequest(client, product, area, day);
         const image = await load();
+        if (!image.contentType.startsWith("image/")) {
+          return errorContent("AEMET did not return an image for this map. Try again later.");
+        }
         return {
           content: [
             { type: "text", text: `${title} — source: AEMET` },

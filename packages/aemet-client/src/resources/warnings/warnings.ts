@@ -1,7 +1,7 @@
 import { AemetError } from "../../errors.js";
 import type { RequestOptions } from "../../transport.js";
 import { readArchive } from "../../utils/archive.js";
-import { toAemetDate, type AemetDateInput } from "../../utils/date.js";
+import { toAemetDate, toAemetEndDate, type AemetDateInput } from "../../utils/date.js";
 import { Resource } from "../base.js";
 import { parseCapXml } from "./cap.js";
 import type { TarEntry } from "./tar.js";
@@ -28,7 +28,7 @@ export class WarningsResource extends Resource {
     options: RequestOptions = {},
   ): Promise<CapArchiveFile[]> {
     const fromStr = toAemetDate(from);
-    const toStr = toAemetDate(to);
+    const toStr = toAemetEndDate(to);
     if (toStr < fromStr) {
       throw new AemetError(`to (${toStr}) must be >= from (${fromStr}).`);
     }

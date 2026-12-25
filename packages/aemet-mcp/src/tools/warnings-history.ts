@@ -16,7 +16,9 @@ const inputSchema = {
   date: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/)
-    .describe("Day the warnings were issued, as YYYY-MM-DD. The archive starts on 2018-06-18."),
+    .describe(
+      "Day the warnings were issued, in UTC, as YYYY-MM-DD. The archive starts on 2018-06-18.",
+    ),
   area: z
     .string()
     .min(1)
@@ -52,14 +54,22 @@ export function registerWarningsHistoryTool(server: McpServer, client: AemetClie
         const wanted = new Set<string>(LEVELS.slice(LEVELS.indexOf(minSeverity)));
         const inArea = (filename: string) => code === "esp" || filename.includes(`_AFAZ${code}`);
         const rows = new Map<string, Row>();
+        let cancellations = 0;
         for (const file of files) {
           for (const { alert } of await file.read(inArea)) {
-            if (alert.msgType === "Cancel") continue;
+            if (alert.msgType === "Cancel") {
+              cancellations += 1;
+              continue;
+            }
             const info = alert.info.find((i) => i.language.startsWith("es")) ?? alert.info[0];
             if (info && wanted.has(info.severity)) addRow(rows, info);
           }
         }
-        return textContent(formatRows([...rows.values()], date, capAreaName(key)));
+        const note =
+          cancellations > 0
+            ? `\n\nAEMET also issued ${cancellations} cancellation messages that day, so some of these warnings may have ended early.`
+            : "";
+        return textContent(`${formatRows([...rows.values()], date, capAreaName(key))}${note}`);
       } catch (err) {
         if (err instanceof ResolutionError) return resolutionErrorContent(err);
         throw err;

@@ -19,6 +19,8 @@ const PERIODS = {
   medium_range: TEXT_FORECAST_PERIODS.mediumRange,
 } as const;
 
+const SPAIN_RE = /^(esp|espa[nñ]a|spain)$/i;
+
 const inputSchema = {
   place: z
     .string()
@@ -61,7 +63,7 @@ async function readBulletin(
   place: string | undefined,
   period: NationalForecastPeriod,
 ): Promise<TextForecast> {
-  if (!place) return client.prediction.national(period);
+  if (!place || SPAIN_RE.test(place)) return client.prediction.national(period);
   const provincial = period === "hoy" || period === "manana";
   const area = resolveForecastArea(place, provincial ? "province" : "region");
   return area.scope === "province"

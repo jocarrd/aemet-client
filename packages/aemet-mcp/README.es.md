@@ -237,7 +237,8 @@ Los avisos amarillos, naranjas y rojos que AEMET emitió un día pasado, desde e
 La API de AEMET tiene rate-limit y algunas respuestas pesan. El inventario de
 estaciones son 926 entradas y el servidor lo lee en cada consulta
 climatológica, así que las respuestas se guardan en memoria durante
-**10 minutos** por defecto, por endpoint.
+**10 minutos** por defecto, por endpoint. Los mapas y los avisos se leen siempre
+en directo.
 
 Para cambiarlo, pon `AEMET_CACHE_TTL` en el mismo bloque `env` que la API key,
 en segundos, o a `0` para desactivar la caché:

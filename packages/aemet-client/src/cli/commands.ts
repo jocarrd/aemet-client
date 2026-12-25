@@ -78,12 +78,16 @@ const text: Command = async (ctx) => {
   if (!place) {
     bulletin = await client.prediction.national(period);
   } else {
-    const area = resolveTextArea(place);
-    assertPeriod(period, area.scope);
-    bulletin =
-      area.scope === "province"
-        ? await client.prediction.provincial(area.code, period as ProvincialForecastPeriod)
-        : await client.prediction.regional(area.code, period as RegionalForecastPeriod);
+    const area = resolveTextArea(place, isProvincialPeriod(period) ? "province" : "region");
+    if (area.scope === "country") {
+      bulletin = await client.prediction.national(period);
+    } else {
+      assertPeriod(period, area.scope);
+      bulletin =
+        area.scope === "province"
+          ? await client.prediction.provincial(area.code, period as ProvincialForecastPeriod)
+          : await client.prediction.regional(area.code, period as RegionalForecastPeriod);
+    }
   }
   if (flags.json) return printJson(stdout, bulletin);
   stdout.write(formatBulletin(bulletin, new Date()));
@@ -306,9 +310,13 @@ async function writeImage({ flags, stdout }: CommandContext, source: ImageSource
   stdout.write(`${result.url}\n`);
 }
 
+function isProvincialPeriod(period: NationalForecastPeriod): boolean {
+  return period === TEXT_FORECAST_PERIODS.today || period === TEXT_FORECAST_PERIODS.tomorrow;
+}
+
 function assertPeriod(period: NationalForecastPeriod, scope: "province" | "region"): void {
   const available = Object.entries(PERIODS).filter(([, code]) =>
-    scope === "province" ? code === "hoy" || code === "manana" : code !== "tendencia",
+    scope === "province" ? isProvincialPeriod(code) : code !== "tendencia",
   );
   if (!available.some(([, code]) => code === period)) {
     throw new AemetError(

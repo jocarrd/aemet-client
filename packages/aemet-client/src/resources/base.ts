@@ -1,6 +1,8 @@
 import { AemetError, AemetInvalidResponseError } from "../errors.js";
-import type { RequestOptions, Transport } from "../transport.js";
+import { envelopeErrorIn, type RequestOptions, type Transport } from "../transport.js";
 import { imageContentType } from "../utils/image.js";
+
+const MAX_ERROR_BYTES = 2048;
 
 export interface FileUrl {
   url: string;
@@ -50,6 +52,11 @@ export abstract class Resource {
       });
     }
     const bytes = new Uint8Array(await response.arrayBuffer());
+    const error =
+      bytes.length <= MAX_ERROR_BYTES
+        ? envelopeErrorIn(new TextDecoder().decode(bytes), source.url)
+        : undefined;
+    if (error) throw error;
     return {
       ...source,
       contentType:

@@ -227,7 +227,8 @@ Yellow, orange and red warnings AEMET issued on a past day, since 18 June 2018.
 
 AEMET rate-limits its API and some responses are heavy: the station inventory
 alone is 926 entries, and the server reads it on every climate query. Responses
-are therefore cached in memory for **10 minutes** by default, per endpoint.
+are therefore cached in memory for **10 minutes** by default, per endpoint. Maps and warnings
+are always read live.
 
 Set `AEMET_CACHE_TTL` in the same `env` block as the API key to change it, in
 seconds, or to `0` to turn caching off:

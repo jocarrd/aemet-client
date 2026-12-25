@@ -2,6 +2,8 @@ import { findNearest, findNearestN, type GeoPoint, type NearestMatch } from "../
 import { MUNICIPALITIES } from "./municipalities.js";
 import type { Municipality } from "./types.js";
 
+const ARTICLE_RE = /^(?:(?:el|la|los|las|els|les|es|sa|ses|o|a|os|as) |l')/;
+
 export function findNearestMunicipality(target: GeoPoint): NearestMatch<Municipality> | undefined {
   return findNearest(target, MUNICIPALITIES, (m) => ({ lat: m.lat, lon: m.lon }));
 }
@@ -42,7 +44,7 @@ export function findMunicipalitiesByProvince(provinceCode: string): Municipality
 function matchScore(name: string, needle: string): number {
   const haystack = normalize(name);
   if (haystack === needle) return 3;
-  if (haystack.startsWith(needle)) return 2;
+  if (haystack.startsWith(needle) || haystack.replace(ARTICLE_RE, "").startsWith(needle)) return 2;
   return haystack.includes(needle) ? 1 : 0;
 }
 

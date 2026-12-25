@@ -75,6 +75,12 @@ describe("get_text_forecast", () => {
     expect(national).toHaveBeenCalledWith("medioplazo");
   });
 
+  it.each(["esp", "España", "Spain"])("reads the national bulletin for %s", async (place) => {
+    const national = vi.fn(async () => bulletin("2026-12-26T07:05"));
+    await call({ prediction: { national } }, "get_text_forecast", { place });
+    expect(national).toHaveBeenCalledWith("hoy");
+  });
+
   it("asks for the island and for the community when AEMET needs them", async () => {
     const island = await call({}, "get_text_forecast", { place: "Adeje" });
     expect(island.isError).toBe(true);
@@ -141,6 +147,15 @@ describe("get_weather_map", () => {
     await call({ fires }, "get_weather_map", { product: "fire_risk", area: "Canarias", day: 2 });
     expect(fires.estimatedRiskImage).toHaveBeenCalledWith("p");
     expect(fires.forecastRiskImage).toHaveBeenCalledWith(2, "c");
+  });
+
+  it("does not label something else as an image", async () => {
+    const mapImage = async () => ({ ...image, contentType: "application/json" });
+    const { isError, content } = await call({ lightning: { mapImage } }, "get_weather_map", {
+      product: "lightning",
+    });
+    expect(isError).toBe(true);
+    expect(content).toHaveLength(1);
   });
 
   it("lists the radars when the area is missing", async () => {

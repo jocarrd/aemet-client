@@ -16,7 +16,7 @@ All notable changes to `aemet-mcp` are documented here. This project follows
 - `get_warnings` no longer presents AEMET's green bulletins as active warnings.
   Pass `minSeverity: "Minor"` to see them.
 - Municipalities resolve by their official name ("Lleida", "Donostia",
-  "Ourense"), and an ambiguous name picks the most populated one.
+  "Ourense"), and between equally good matches the most populated one wins.
 
 ### Added
 

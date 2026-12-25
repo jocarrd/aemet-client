@@ -15,7 +15,10 @@ import {
 } from "../index.js";
 
 const MAX_CANDIDATES = 8;
+const INE_CODE_RE = /^\d{5}$/;
 const STATION_RE = /^(?=.*\d)[0-9A-Z]{3,6}$/i;
+
+const VALENCIAN_COMMUNITY_RE = /^comuni(dad|tat)valenciana$/;
 
 const PLACE_ALIASES: Record<string, string> = {
   catalunya: "cataluna",
@@ -26,6 +29,7 @@ const PLACE_ALIASES: Record<string, string> = {
   castillaleon: "castillayleon",
   clm: "castillalamancha",
   comunidaddemadrid: "madrid",
+  comunidadforaldenavarra: "navarra",
   comunidadvalenciana: "valencia",
   comunitatvalenciana: "valencia",
   regiondemurcia: "murcia",
@@ -60,8 +64,10 @@ export function normalizePlace(value: string): string {
 }
 
 export function resolveMunicipality(input: string): Municipality {
-  if (/^\d{5}$/.test(input)) {
-    return findMunicipalityByCode(input) ?? { ineCode: input, name: input, lat: NaN, lon: NaN };
+  if (INE_CODE_RE.test(input)) {
+    const municipality = findMunicipalityByCode(input);
+    if (municipality) return municipality;
+    throw new AemetError(`No municipality has the code ${input}.`);
   }
   const matches = findMunicipalitiesByName(input, MAX_CANDIDATES);
   const exact = matches.filter((m) =>
@@ -87,13 +93,18 @@ export function resolveWarningArea(input: string): string {
 
 export function resolveTextArea(
   input: string,
+  prefer: "province" | "region",
 ):
+  | { scope: "country" }
   | { scope: "region"; code: (typeof FORECAST_REGIONS)[keyof typeof FORECAST_REGIONS] }
   | { scope: "province"; code: (typeof FORECAST_PROVINCES)[keyof typeof FORECAST_PROVINCES] } {
+  const query = normalizePlace(input);
+  if (query === "esp" || PLACE_ALIASES[query] === "esp") return { scope: "country" };
   const province = lookup(input, FORECAST_PROVINCES);
-  if (province) return { scope: "province", code: province };
   const region = lookup(input, FORECAST_REGIONS);
-  if (region) return { scope: "region", code: region };
+  const regionFirst = prefer === "region" || VALENCIAN_COMMUNITY_RE.test(query);
+  if (region && (regionFirst || !province)) return { scope: "region", code: region };
+  if (province) return { scope: "province", code: province };
   throw new AemetError(
     `No province, island or autonomous community matches "${input}". ` +
       `Use a name such as "La Rioja", "Tenerife" or "Andalucía".`,
@@ -119,9 +130,13 @@ export async function resolveClimateStation(
   if (STATION_RE.test(input) && !/^\d{5}$/.test(input)) return { idema: input, label: input };
   const place = resolveMunicipality(input);
   const stations = (await client.climatology.stationInventory()).flatMap((s) => {
-    const lat = parseAemetCoordinate(s.latitud);
-    const lon = parseAemetCoordinate(s.longitud);
-    return lat === undefined || lon === undefined ? [] : [{ ...s, lat, lon }];
+    try {
+      return [
+        { ...s, lat: parseAemetCoordinate(s.latitud), lon: parseAemetCoordinate(s.longitud) },
+      ];
+    } catch {
+      return [];
+    }
   });
   const nearest = findNearest(place, stations, (s) => s);
   if (!nearest) throw new AemetError(`No climate station near ${place.name}.`);

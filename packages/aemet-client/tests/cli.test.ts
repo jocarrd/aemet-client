@@ -262,6 +262,47 @@ describe("CLI", () => {
     expect(out.trim()).toMatch(/^https:/);
   });
 
+  it("rejects an unknown municipality code instead of picking any station", async () => {
+    const { code, err, paths } = await runWith(["station", "99999"], () => []);
+    expect(code).toBe(1);
+    expect(err).toContain("No municipality has the code 99999");
+    expect(paths).toEqual([]);
+  });
+
+  it.each([
+    [["text", "Comunidad Valenciana"], "/prediccion/ccaa/hoy/val"],
+    [["text", "Valencia"], "/prediccion/provincia/hoy/46"],
+    [["text", "La Rioja"], "/prediccion/provincia/hoy/26"],
+    [["text", "La Rioja", "--period", "medium"], "/prediccion/ccaa/medioplazo/rio"],
+    [["text", "España"], "/prediccion/nacional/hoy"],
+  ])("%j reads %s", async (argv, path) => {
+    const { code, paths } = await runWith(argv, () => "T\r\nTexto");
+    expect(code).toBe(0);
+    expect(paths).toEqual([path]);
+  });
+
+  it("ignores the climate stations with broken coordinates", async () => {
+    const station = { provincia: "LA RIOJA", altitud: "353", indsinop: "" };
+    const { code, out } = await runWith(
+      ["climate", "Logroño", "--from", "2026-12-01", "--to", "2026-12-02"],
+      (path) =>
+        path.includes("inventario")
+          ? [
+              { ...station, indicativo: "0000X", nombre: "ROTA", latitud: "", longitud: "" },
+              {
+                ...station,
+                indicativo: "9170",
+                nombre: "LOGROÑO",
+                latitud: "422708N",
+                longitud: "021952W",
+              },
+            ]
+          : [{ fecha: "2026-12-01", tmin: "1,0" }],
+    );
+    expect(code).toBe(0);
+    expect(out).toContain("LOGROÑO (9170)");
+  });
+
   it("validates numeric flags", async () => {
     const { code, err } = await runWith(["forecast", "Madrid", "--days", "9"], () => []);
     expect(code).toBe(1);
