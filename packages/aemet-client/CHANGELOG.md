@@ -4,6 +4,12 @@ All notable changes to `aemet-client` are documented here. This project follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). While the package is
 below 1.0, breaking changes land in minor releases.
 
+## [0.5.2] — 2026-12-25
+
+### Dependencies
+
+- `fast-xml-parser` 5.11.2 → 5.12.2.
+
 ## [0.5.1] — 2026-10-12
 
 ### Dependencies
