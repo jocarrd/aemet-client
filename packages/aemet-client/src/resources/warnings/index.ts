@@ -16,4 +16,5 @@ export {
   type CapCertainty,
   type CapAreaCode,
   type CapDocument,
+  type CapArchiveFile,
 } from "./types.js";

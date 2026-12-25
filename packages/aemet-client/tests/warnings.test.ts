@@ -4,6 +4,7 @@ import { AemetClient } from "../src/client.js";
 import { AemetError } from "../src/errors.js";
 import { parseCapXml } from "../src/resources/warnings/cap.js";
 import { isGzip } from "../src/resources/warnings/gzip.js";
+import { CAP_AREAS } from "../src/resources/warnings/types.js";
 import { parseTar } from "../src/resources/warnings/tar.js";
 import type { FetchLike } from "../src/transport.js";
 import { CAP_SAMPLE_XML } from "./fixtures/cap-sample.js";
@@ -108,10 +109,10 @@ describe("WarningsResource", () => {
     ]);
     const { fetch, calls } = setupTarFetch(tar);
     const c = new AemetClient({ apiKey: "k", fetch, retryBaseDelayMs: 1 });
-    const docs = await c.warnings.latest("73");
+    const docs = await c.warnings.latest("76");
     expect(docs).toHaveLength(2);
     expect(docs[0]?.alert.identifier).toBe("2.49.0.0.724.0.20260517081500");
-    expect(calls[0]).toContain("/avisos_cap/ultimoelaborado/area/73");
+    expect(calls[0]).toContain("/avisos_cap/ultimoelaborado/area/76");
   });
 
   it("handles gzip-compressed archives", async () => {
@@ -175,5 +176,24 @@ describe("WarningsResource", () => {
     const docs = await c.warnings.latest("esp");
     expect(docs).toHaveLength(1);
     expect(docs[0]?.filename).toBe("alert.xml");
+  });
+});
+
+describe("CAP_AREAS", () => {
+  it("matches the codes AEMET uses in its warnings", () => {
+    expect(CAP_AREAS).toMatchObject({
+      castillaYLeon: "67",
+      castillaLaMancha: "68",
+      extremadura: "70",
+      galicia: "71",
+      madrid: "72",
+      murcia: "73",
+      navarra: "74",
+      paisVasco: "75",
+      laRioja: "76",
+      valencia: "77",
+      ceuta: "78",
+      melilla: "79",
+    });
   });
 });

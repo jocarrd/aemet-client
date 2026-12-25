@@ -42,15 +42,15 @@ API keys are free at https://opendata.aemet.es/centrodedescargas/altaUsuario.
 
 ## Tools
 
-- `get_forecast` — daily or hourly forecast for any of Spain's 8182
+- `get_forecast` — daily or hourly forecast for any of Spain's 8131
   municipalities. Accepts a name (`"Madrid"`, `"Logroño"`, `"Barcelona"`,
   with or without accents) or a 5-digit INE code (`"28079"`). Daily mode
   returns 1-7 days of temperature, sky state, precipitation probability,
   wind and UV; hourly returns the next ~40 hours.
 - `get_warnings` — active CAP (Common Alerting Protocol) weather warnings
   for a Spanish autonomous community, accepting names (`"Cataluña"`,
-  `"Madrid"`, `"La Rioja"`), 2-digit AEMET codes (61-78), or `"esp"` for
-  national. Supports a `minSeverity` filter (Minor/Moderate/Severe/Extreme).
+  `"Madrid"`, `"La Rioja"`), 2-digit AEMET codes (61-79), or `"esp"` for
+  national. Yellow and above by default (`minSeverity`).
 - `get_nearest_observation` — latest real-time reading (temperature,
   humidity, wind, precipitation, pressure, visibility) from the AEMET
   weather station closest to the requested location. Accepts a municipality
@@ -72,6 +72,16 @@ API keys are free at https://opendata.aemet.es/centrodedescargas/altaUsuario.
 - `get_air_quality` — background pollution from the rural EMEP/VAG/CAMP
   reference network, by station or nearest to a location. Regional
   background air, not urban air quality.
+- `get_text_forecast` — the forecast AEMET's forecasters write in Spanish for
+  Spain, a community, a province or an island.
+- `get_weather_map` — official map as an image: regional radar, lightning, fire
+  risk, surface analysis, sea temperature or vegetation index.
+- `get_station_records` — all-time temperature, precipitation or wind records.
+- `get_daily_extremes` — hottest, coldest, wettest and windiest stations of a
+  past day, for Spain or one province.
+- `get_warnings_history` — warnings issued on a past day, since June 2018.
+- `get_avalanche_bulletin`, `get_uv_index`, `get_solar_radiation`,
+  `get_ozone_layer`, `get_municipality`.
 
 ## Runtime
 

@@ -73,18 +73,25 @@ export const CAP_AREAS = {
   baleares: "64",
   canarias: "65",
   cantabria: "66",
-  castillaLaMancha: "67",
-  castillaYLeon: "68",
+  castillaYLeon: "67",
+  castillaLaMancha: "68",
   cataluna: "69",
-  ceutaMelilla: "70",
-  extremadura: "71",
-  galicia: "72",
-  laRioja: "73",
-  madrid: "74",
-  murcia: "75",
-  navarra: "76",
-  paisVasco: "77",
-  valencia: "78",
+  extremadura: "70",
+  galicia: "71",
+  madrid: "72",
+  murcia: "73",
+  navarra: "74",
+  paisVasco: "75",
+  laRioja: "76",
+  valencia: "77",
+  ceuta: "78",
+  melilla: "79",
 } as const;
 
 export type CapAreaCode = (typeof CAP_AREAS)[keyof typeof CAP_AREAS] | (string & {});
+
+export interface CapArchiveFile {
+  filename: string;
+  issuedAt?: string;
+  read(filter?: (filename: string) => boolean): Promise<CapDocument[]>;
+}

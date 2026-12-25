@@ -1,8 +1,8 @@
 # aemet-client
 
 > Typed TypeScript client and CLI for the AEMET OpenData API (the public API
-> of Spain's State Meteorological Agency, AEMET). Used in production at
-> snowy.es. Released open source so other developers do not have to reverse
+> of Spain's State Meteorological Agency, AEMET). Covers every
+> route of the official specification. Released open source so other developers do not have to reverse
 > the envelope/tar/CAP/charset quirks of the AEMET API.
 
 The package is published as `aemet-client` on npm with provenance
@@ -20,14 +20,17 @@ the JavaScript ecosystem.
 
 ## What the package provides
 
-- 12 resources mapping every major AEMET endpoint family: prediction (daily
-  + hourly), observation (SYNOP stations), warnings (CAP 1.2), climatology
-  (daily/monthly/normals/inventory), beach, mountain, maritime (high seas +
-  coastal), radar (national + regional), satellite, maps (analysis +
-  significant), Antarctica, air quality (background pollution).
-- A CLI (`npx aemet-client …`) with subcommands for forecast, warnings,
-  station, stations, climate, beach and radar.
-- An embedded INE municipality dataset (every Spanish municipality, 8182 entries) exposed at
+- 17 resources covering every route of the specification: prediction (daily,
+  hourly, bulk, written forecasts by country, region and province, UV index),
+  observation (stations and SYNOP/TEMP/CLIMAT messages), warnings (CAP 1.2, live
+  and archive since 2018), climatology (daily, monthly, normals, extremes,
+  inventory, shapefiles), beach, mountain (forecast and avalanche bulletin),
+  maritime (high seas + coastal), radar, lightning, satellite, maps, fires,
+  ozone, radiation, air quality, Antarctica, municipalities.
+- A CLI (`npx aemet-client …`) that takes places by name: forecast, text,
+  warnings, uv, avalanche, beach, station, stations, climate, records, radar
+  and map.
+- An embedded INE municipality dataset (every Spanish municipality, 8131 entries) exposed at
   `aemet-client/data` with helpers: `findNearestMunicipality`,
   `findMunicipalitiesByName`, `findMunicipalitiesByProvince`,
   `findMunicipalityByCode`.
@@ -55,7 +58,7 @@ import { AemetClient } from "aemet-client";
 const aemet = new AemetClient({ apiKey: process.env.AEMET_API_KEY! });
 
 const forecast = await aemet.prediction.municipalDaily("28079");
-const warnings = await aemet.warnings.latest("73");
+const warnings = await aemet.warnings.latest("76");
 const stations = await aemet.observation.allStations();
 ```
 
@@ -73,7 +76,7 @@ API keys are free at https://opendata.aemet.es/centrodedescargas/altaUsuario.
 
 The same repository ships a [Model Context Protocol](https://modelcontextprotocol.io/)
 server published as `aemet-mcp` on npm. It wraps `aemet-client` and exposes
-three tools (`get_forecast`, `get_warnings`, `get_nearest_observation`) over
+18 tools (forecasts, warnings, observations, climate, records and maps) over
 stdio so LLM clients (Claude Desktop, Cursor, Windsurf, Zed, custom agents)
 can answer questions about Spanish weather. Every user supplies their own
 free AEMET API key — there is no shared backend.

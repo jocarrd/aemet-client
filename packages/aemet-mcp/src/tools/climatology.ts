@@ -4,33 +4,17 @@ import type {
   AemetClient,
   ClimatologyDaily,
   ClimatologyNormal,
-  GeoPoint,
   StationInventoryEntry,
 } from "aemet-client";
-import { findNearest, parseAemetCoordinate, parseSpanishNumber } from "aemet-client";
-import { ResolutionError, resolveMunicipality, resolveMunicipalityByCoords } from "../resolve.js";
-import { errorContent, textContent, resolutionErrorContent } from "./shared.js";
+import { parseSpanishNumber } from "aemet-client";
+import { locationToPoint, nearestClimateStation } from "../location.js";
+import { ResolutionError } from "../resolve.js";
+import { MONTH_NAMES, errorContent, resolutionErrorContent, textContent } from "./shared.js";
 
 const MAX_DAILY_ROWS = 31;
 const MAX_RANGE_DAYS = 186;
 const DAY_MS = 24 * 60 * 60 * 1000;
-const COORD_PATTERN = /^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
-
-const MONTH_NAMES = [
-  "Jan",
-  "Feb",
-  "Mar",
-  "Apr",
-  "May",
-  "Jun",
-  "Jul",
-  "Aug",
-  "Sep",
-  "Oct",
-  "Nov",
-  "Dec",
-];
 
 const inputSchema = {
   location: z
@@ -70,8 +54,7 @@ export function registerClimatologyTool(server: McpServer, client: AemetClient):
       const { location, mode = "range", from, to } = args;
       try {
         const target = locationToPoint(location);
-        const inventory = await client.climatology.stationInventory();
-        const nearest = findNearest(target.point, inventory, stationCoords);
+        const nearest = await nearestClimateStation(client, target.point);
         if (!nearest) {
           return errorContent("AEMET returned no climatological station inventory.");
         }
@@ -114,40 +97,6 @@ export function registerClimatologyTool(server: McpServer, client: AemetClient):
       }
     },
   );
-}
-
-interface TargetPoint {
-  point: GeoPoint;
-  label: string;
-}
-
-function locationToPoint(input: string): TargetPoint {
-  const coordMatch = input.match(COORD_PATTERN);
-  if (coordMatch) {
-    const lat = Number(coordMatch[1]);
-    const lon = Number(coordMatch[2]);
-    const municipality = resolveMunicipalityByCoords(lat, lon);
-    return {
-      point: { lat, lon },
-      label: `${lat.toFixed(4)},${lon.toFixed(4)} (near ${municipality.name})`,
-    };
-  }
-  const municipality = resolveMunicipality(input);
-  return {
-    point: { lat: municipality.lat, lon: municipality.lon },
-    label: municipality.name,
-  };
-}
-
-function stationCoords(station: StationInventoryEntry): GeoPoint | undefined {
-  try {
-    return {
-      lat: parseAemetCoordinate(station.latitud),
-      lon: parseAemetCoordinate(station.longitud),
-    };
-  } catch {
-    return undefined;
-  }
 }
 
 function todayIso(): string {

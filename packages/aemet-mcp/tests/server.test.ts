@@ -41,19 +41,29 @@ async function connect(client: AemetClient) {
 }
 
 describe("createServer", () => {
-  it("registers the three documented tools", async () => {
+  it("registers the documented tools", async () => {
     const mcp = await connect(stubClient({}));
     const list = await mcp.listTools();
     const names = list.tools.map((t) => t.name).sort();
     expect(names).toEqual([
       "get_air_quality",
+      "get_avalanche_bulletin",
       "get_beach_forecast",
       "get_climate_history",
+      "get_daily_extremes",
       "get_forecast",
       "get_maritime_forecast",
       "get_mountain_forecast",
+      "get_municipality",
       "get_nearest_observation",
+      "get_ozone_layer",
+      "get_solar_radiation",
+      "get_station_records",
+      "get_text_forecast",
+      "get_uv_index",
       "get_warnings",
+      "get_warnings_history",
+      "get_weather_map",
     ]);
     for (const tool of list.tools) {
       expect(tool.description).toBeTruthy();

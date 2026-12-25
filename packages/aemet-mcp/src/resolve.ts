@@ -99,9 +99,8 @@ const CAP_ALIASES: Record<string, keyof typeof CAP_AREAS> = {
   cataluna: "cataluna",
   catalunya: "cataluna",
   catalonia: "cataluna",
-  ceutaymelilla: "ceutaMelilla",
-  ceuta: "ceutaMelilla",
-  melilla: "ceutaMelilla",
+  ceuta: "ceuta",
+  melilla: "melilla",
   extremadura: "extremadura",
   galicia: "galicia",
   larioja: "laRioja",
@@ -121,6 +120,33 @@ const CAP_ALIASES: Record<string, keyof typeof CAP_AREAS> = {
   comunitatvalenciana: "valencia",
   cv: "valencia",
 };
+
+const CAP_AREA_NAMES: Record<keyof typeof CAP_AREAS, string> = {
+  esp: "Spain",
+  andalucia: "Andalucía",
+  aragon: "Aragón",
+  asturias: "Asturias",
+  baleares: "Illes Balears",
+  canarias: "Canarias",
+  cantabria: "Cantabria",
+  castillaYLeon: "Castilla y León",
+  castillaLaMancha: "Castilla-La Mancha",
+  cataluna: "Cataluña",
+  extremadura: "Extremadura",
+  galicia: "Galicia",
+  madrid: "Madrid",
+  murcia: "Murcia",
+  navarra: "Navarra",
+  paisVasco: "País Vasco",
+  laRioja: "La Rioja",
+  valencia: "Comunitat Valenciana",
+  ceuta: "Ceuta",
+  melilla: "Melilla",
+};
+
+export function capAreaName(key: keyof typeof CAP_AREAS): string {
+  return CAP_AREA_NAMES[key];
+}
 
 export interface ResolvedCapArea {
   code: CapAreaCode;
@@ -144,7 +170,7 @@ export function resolveCapArea(input: string): ResolvedCapArea {
     if (!entry) {
       throw new ResolutionError(
         `No CAP area with code "${trimmed}"`,
-        "Valid codes are 2-digit (e.g. 73 for La Rioja) or 'esp' for national.",
+        "Valid codes are 2-digit (e.g. 76 for La Rioja) or 'esp' for national.",
       );
     }
     return { code: entry[1], key: entry[0] };

@@ -124,13 +124,23 @@ describe("aemet-mcp binary (stdio)", () => {
     const names = tools.map((t) => t.name).sort();
     expect(names).toEqual([
       "get_air_quality",
+      "get_avalanche_bulletin",
       "get_beach_forecast",
       "get_climate_history",
+      "get_daily_extremes",
       "get_forecast",
       "get_maritime_forecast",
       "get_mountain_forecast",
+      "get_municipality",
       "get_nearest_observation",
+      "get_ozone_layer",
+      "get_solar_radiation",
+      "get_station_records",
+      "get_text_forecast",
+      "get_uv_index",
       "get_warnings",
+      "get_warnings_history",
+      "get_weather_map",
     ]);
   });
 
@@ -149,7 +159,7 @@ describe("aemet-mcp binary (stdio)", () => {
 
     const list = await harness.request("tools/list");
     expect(list.error).toBeUndefined();
-    expect((list.result as { tools: unknown[] }).tools).toHaveLength(8);
+    expect((list.result as { tools: unknown[] }).tools).toHaveLength(18);
 
     const call = await harness.request("tools/call", {
       name: "get_warnings",

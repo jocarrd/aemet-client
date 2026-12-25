@@ -100,10 +100,44 @@ describe("Transport", () => {
     expect(headers["accept"]).toBe("application/json");
   });
 
-  it("maps 401 to AemetAuthError", async () => {
-    const { fetch } = mockFetch([{ status: 401, body: { mensaje: "invalid" } }]);
-    const t = buildTransport(fetch);
-    await expect(t.requestEnvelope("/foo")).rejects.toBeInstanceOf(AemetAuthError);
+  it("does not retry a malformed key and passes on AEMET's explanation", async () => {
+    const { fetch, calls } = mockFetch([
+      { status: 401, body: { descripcion: "JWT signature does not match", estado: 401 } },
+    ]);
+    const error = await buildTransport(fetch)
+      .requestEnvelope("/foo")
+      .catch((err: unknown) => err);
+    expect(error).toBeInstanceOf(AemetAuthError);
+    expect((error as AemetAuthError).message).toContain("JWT signature does not match");
+    expect(calls).toHaveLength(1);
+  });
+
+  it("retries the 401 AEMET gives now and then to a key past its renewal date", async () => {
+    const expired = {
+      status: 401,
+      body: { descripcion: "Tu apiKey ha superado el plazo establecido", estado: 401 },
+    };
+    const { fetch, calls } = mockFetch([
+      expired,
+      { status: 200, body: { descripcion: "exito", estado: 200, datos: "https://x/d" } },
+    ]);
+    const envelope = await buildTransport(fetch).requestEnvelope("/foo");
+    expect(envelope.datos).toBe("https://x/d");
+    expect(calls).toHaveLength(2);
+  });
+
+  it("gives up on a persistent 401 with AEMET's explanation", async () => {
+    const expired = {
+      status: 401,
+      body: { descripcion: "Tu apiKey ha superado el plazo establecido", estado: 401 },
+    };
+    const { fetch, calls } = mockFetch([expired, expired, expired]);
+    const error = await buildTransport(fetch)
+      .requestEnvelope("/foo")
+      .catch((err: unknown) => err);
+    expect(error).toBeInstanceOf(AemetAuthError);
+    expect((error as AemetAuthError).message).toContain("ha superado el plazo");
+    expect(calls).toHaveLength(3);
   });
 
   it("maps 404 to AemetNotFoundError", async () => {

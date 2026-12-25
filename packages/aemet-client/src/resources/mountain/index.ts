@@ -1,6 +1,9 @@
 export { MountainResource } from "./mountain.js";
 export {
+  AVALANCHE_AREAS,
   MOUNTAIN_AREAS,
+  type AvalancheArea,
+  type AvalancheBulletin,
   type MountainArea,
   type MountainDay,
   type MountainBulletin,

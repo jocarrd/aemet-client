@@ -1,3 +1,8 @@
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { AemetClient } from "../src/client.js";
 import { run } from "../src/cli.js";
@@ -33,7 +38,7 @@ describe("CLI", () => {
     const code = await run(["--help"], { stdout: cap.stdout, stderr: cap.stderr });
     expect(code).toBe(0);
     expect(cap.out()).toContain("aemet-client");
-    expect(cap.out()).toContain("Commands:");
+    expect(cap.out()).toContain("Forecasts:");
   });
 
   it("prints help when no command is given", async () => {
@@ -101,7 +106,7 @@ describe("CLI", () => {
     });
     expect(code).toBe(0);
     expect(cap.out()).toContain("Madrid");
-    expect(cap.out()).toContain("14° / 28°");
+    expect(cap.out()).toMatch(/Sun 17 May .*14° +28°/);
   });
 
   it("forecast --json prints raw JSON", async () => {
@@ -154,7 +159,9 @@ describe("CLI", () => {
 
   it("surfaces AemetError with exit code 1", async () => {
     const cap = captureOutput();
-    const client = fixtureClient([{ status: 401, body: { mensaje: "denied" } }]);
+    const client = fixtureClient([
+      { status: 401, body: { descripcion: "JWT strings must contain 2 periods", estado: 401 } },
+    ]);
     const code = await run(["forecast", "28079"], {
       stdout: cap.stdout,
       stderr: cap.stderr,
@@ -163,5 +170,116 @@ describe("CLI", () => {
     expect(code).toBe(1);
     expect(cap.err()).toContain("AemetAuthError");
     expect(cap.err()).toContain("status: 401");
+  });
+
+  async function runWith(
+    argv: string[],
+    respond: (path: string) => unknown,
+  ): Promise<{ code: number; out: string; err: string; paths: string[] }> {
+    const cap = captureOutput();
+    const paths: string[] = [];
+    const fetch: FetchLike = async (url) => {
+      const { hostname, pathname } = new URL(url);
+      const path = decodeURI(pathname.replace("/opendata/api", ""));
+      if (hostname === "aemet.test") {
+        const body = respond(path);
+        return typeof body === "string" ? new Response(body) : Response.json(body);
+      }
+      paths.push(path);
+      return Response.json({
+        descripcion: "exito",
+        estado: 200,
+        datos: `https://aemet.test${path}`,
+      });
+    };
+    const code = await run(argv, {
+      stdout: cap.stdout,
+      stderr: cap.stderr,
+      createClient: () => new AemetClient({ apiKey: "k", fetch, retryBaseDelayMs: 1 }),
+    });
+    return { code, out: cap.out(), err: cap.err(), paths };
+  }
+
+  it("resolves the municipality by name", async () => {
+    const { code, paths } = await runWith(["forecast", "a", "coruña", "--json"], () => []);
+    expect(code).toBe(0);
+    expect(paths).toEqual(["/prediccion/especifica/municipio/diaria/15030"]);
+  });
+
+  it("lists the candidates of an ambiguous name", async () => {
+    const { code, err, paths } = await runWith(["forecast", "Villanueva"], () => []);
+    expect(code).toBe(1);
+    expect(err).toContain("28176  Villanueva de la Cañada (Madrid)");
+    expect(paths).toEqual([]);
+  });
+
+  it("text picks the province and warns about an old bulletin", async () => {
+    const { code, out, paths } = await runWith(
+      ["text", "La", "Rioja", "--period", "tomorrow"],
+      () => "PREDICCIÓN\nDÍA 5 DE MAYO DE 2020 A LAS 07:05 HORA OFICIAL\nPoco nuboso.",
+    );
+    expect(code).toBe(0);
+    expect(paths).toEqual(["/prediccion/provincia/manana/26"]);
+    expect(out).toMatch(/^Note: AEMET issued this text \d+ days ago/);
+    expect(out).toContain("Poco nuboso.");
+  });
+
+  it("text explains which periods a province has", async () => {
+    const { code, err } = await runWith(["text", "Soria", "--period", "medium"], () => "");
+    expect(code).toBe(1);
+    expect(err).toContain("--period today, tomorrow");
+  });
+
+  it("station finds the nearest one and shows the newest reading first", async () => {
+    const reading = { idema: "9170", ubi: "LOGROÑO", lat: 42.45, lon: -2.33, alt: 353 };
+    const { out, paths } = await runWith(["station", "Logroño"], () => [
+      { ...reading, fint: "2026-12-25T11:00:00+0000", ta: 9.9 },
+      { ...reading, fint: "2026-12-25T22:00:00+0000", ta: 8.3 },
+    ]);
+    expect(paths).toEqual([
+      "/observacion/convencional/todas",
+      "/observacion/convencional/datos/estacion/9170",
+    ]);
+    expect(out).toContain("LOGROÑO (9170)");
+    expect(out.indexOf("22:00")).toBeLessThan(out.indexOf("11:00"));
+  });
+
+  it("uv filters by city", async () => {
+    const { out } = await runWith(["uv", "logroño"], () => ({
+      FECHA_VALIDEZ: "2026-12-25T12:00:00",
+      CIUDAD: [
+        { id: "26089", valor: "Logroño", uv: "1", canarias: "0" },
+        { id: "28079", valor: "Madrid", uv: "2", canarias: "0" },
+      ],
+    }));
+    expect(out).toContain("Logroño  1");
+    expect(out).not.toContain("Madrid");
+  });
+
+  it("map asks for the fire risk of the requested day", async () => {
+    const { out, paths } = await runWith(["map", "fire", "canarias", "--day", "3"], () => "");
+    expect(paths).toEqual(["/incendios/mapasriesgo/previsto/dia/3/area/c"]);
+    expect(out.trim()).toMatch(/^https:/);
+  });
+
+  it("validates numeric flags", async () => {
+    const { code, err } = await runWith(["forecast", "Madrid", "--days", "9"], () => []);
+    expect(code).toBe(1);
+    expect(err).toContain("--days");
+  });
+});
+
+describe("CLI entry point", () => {
+  it("runs when called through a symlink, as npx does", () => {
+    const directory = mkdtempSync(join(tmpdir(), "aemet-cli-"));
+    try {
+      const link = join(directory, "aemet-client");
+      symlinkSync(fileURLToPath(new URL("../dist/cli.js", import.meta.url)), link);
+      expect(execFileSync(process.execPath, [link, "--help"], { encoding: "utf8" })).toContain(
+        "aemet-client forecast Logroño",
+      );
+    } finally {
+      rmSync(directory, { recursive: true });
+    }
   });
 });

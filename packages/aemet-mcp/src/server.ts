@@ -8,9 +8,19 @@ import { registerBeachTool } from "./tools/beach.js";
 import { registerMountainTool } from "./tools/mountain.js";
 import { registerMaritimeTool } from "./tools/maritime.js";
 import { registerAirQualityTool } from "./tools/air-quality.js";
+import { registerTextForecastTool } from "./tools/text-forecast.js";
+import { registerAvalancheTool } from "./tools/avalanche.js";
+import { registerUvTool } from "./tools/uv.js";
+import { registerWeatherMapTool } from "./tools/weather-map.js";
+import { registerRecordsTool } from "./tools/records.js";
+import { registerDailyExtremesTool } from "./tools/daily-extremes.js";
+import { registerWarningsHistoryTool } from "./tools/warnings-history.js";
+import { registerSolarRadiationTool } from "./tools/solar-radiation.js";
+import { registerOzoneTool } from "./tools/ozone.js";
+import { registerMunicipalityTool } from "./tools/municipality.js";
 
 export const SERVER_NAME = "aemet-mcp";
-export const SERVER_VERSION = "0.3.4";
+export const SERVER_VERSION = "0.4.0";
 
 export interface CreateServerOptions {
   apiKey?: string;
@@ -38,6 +48,16 @@ export function createServer(options: CreateServerOptions = {}): {
   registerMountainTool(server, client);
   registerMaritimeTool(server, client);
   registerAirQualityTool(server, client);
+  registerTextForecastTool(server, client);
+  registerAvalancheTool(server, client);
+  registerUvTool(server, client);
+  registerWeatherMapTool(server, client);
+  registerRecordsTool(server, client);
+  registerDailyExtremesTool(server, client);
+  registerWarningsHistoryTool(server, client);
+  registerSolarRadiationTool(server, client);
+  registerOzoneTool(server, client);
+  registerMunicipalityTool(server, client);
 
   return { server, client };
 }

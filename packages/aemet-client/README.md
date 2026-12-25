@@ -10,11 +10,11 @@ public API of Spain's State Meteorological Agency.
 > [Versión en español](README.es.md) · Cliente TypeScript tipado para la API
 > OpenData de AEMET. Funciona en Node.js 20+, Bun y Deno.
 
-Originally built for and used in production at [snowy.es](https://snowy.es) — a
-weather platform covering forecasts, warnings, real-time observations and
-maritime data for Spain. Released as open source to give the meteorology dev
-community a maintained, typed entry point to AEMET without having to reverse
-the API's quirks themselves.
+Maintained by the author of [snowy.es](https://snowy.es), a weather platform for
+Spain, and released as open source so the meteorology dev community has a
+maintained, typed entry point to AEMET without having to reverse the API's
+quirks themselves. It covers every route of the
+[official specification](https://opendata.aemet.es/AEMET_OpenData_specification.json).
 
 The AEMET API has a few rough edges — every response is a metadata envelope
 pointing to a second URL, CAP warnings ship as tar archives of XML files, daily
@@ -46,7 +46,7 @@ const forecast = await aemet.prediction.municipalDaily("28079");
 console.log(forecast[0].prediccion.dia[0].temperatura);
 // → { maxima: 28, minima: 14, dato: [...] }
 
-const warnings = await aemet.warnings.latest("73");
+const warnings = await aemet.warnings.latest("76");
 for (const doc of warnings) {
   const es = doc.alert.info.find((i) => i.language === "es-ES");
   console.log(`${es?.severity}: ${es?.headline}`);
@@ -61,35 +61,83 @@ environment.
 `aemet-client` ships a CLI for ad-hoc queries:
 
 ```bash
-npx aemet-client forecast 28079
-npx aemet-client warnings 73 --json
-npx aemet-client climate 3195 --from 2026-01-01 --to 2026-01-31
-npx aemet-client radar vc            # prints the regional radar GIF URL
-npx aemet-client radar --download > radar.gif
+npx aemet-client forecast Logroño
+npx aemet-client forecast Lleida --hourly
+npx aemet-client text "La Rioja" --period tomorrow   # written by AEMET's forecasters
+npx aemet-client warnings Galicia
+npx aemet-client station Haro                        # nearest station, last 24 h
+npx aemet-client records Logroño                     # all-time records by month
+npx aemet-client climate Madrid --from 2026-01-01 --to 2026-01-31
+npx aemet-client map lightning --download > lightning.gif
+```
+
+Places go by name or by code, and every command accepts `--json`:
+
+```
+$ npx aemet-client forecast Logroño --days 3
+Logroño (La Rioja), issued 2026-12-25 21:03
+
+              Sky                  Min  Max   Rain  Wind km/h  Gust  Snow line  UV
+  Fri 25 Dec  Poco nuboso           3°  16°    0 %  O 10          -          -   1
+  Sat 26 Dec  Poco nuboso           4°  17°    0 %  O 20          -          -   1
+  Sun 27 Dec  Cubierto con lluvia   4°  11°  100 %  NO 20         -     1700 m   1
 ```
 
 Run `npx aemet-client --help` for the full list of subcommands.
 
 ## Resources
 
-| Resource      | Methods                                                                    | Endpoint family                        |
-| ------------- | -------------------------------------------------------------------------- | -------------------------------------- |
-| `prediction`  | `municipalDaily`, `municipalHourly`                                        | `/prediccion/especifica/municipio/*`   |
-| `observation` | `allStations`, `station`                                                   | `/observacion/convencional/*`          |
-| `warnings`    | `latest`                                                                   | `/avisos_cap/ultimoelaborado/*`        |
-| `climatology` | `daily`, `monthly`, `normals`, `stationInventory`                          | `/valores/climatologicos/*`            |
-| `beach`       | `forecast`                                                                 | `/prediccion/especifica/playa/{code}`  |
-| `mountain`    | `forecast`, `past`                                                         | `/prediccion/especifica/montaña/*`     |
-| `maritime`    | `highSeas`, `coastal`                                                      | `/prediccion/maritima/*`               |
-| `radar`       | `nationalUrl`, `regionalUrl`, `nationalImage`, `regionalImage`             | `/red/radar/*`                         |
-| `satellite`   | `productUrl`, `productImage`                                               | `/satelites/producto/{producto}`       |
-| `maps`        | `analysisUrl`, `analysisImage`, `significantMapUrl`, `significantMapImage` | `/mapasygraficos/*`                    |
-| `antarctica`  | `observations`                                                             | `/antartida/datos/...`                 |
-| `airQuality`  | `backgroundPollution`, `backgroundPollutionRaw`                            | `/red/especial/contaminacionfondo/...` |
+| Resource         | Methods                                                                                                                                             | Endpoint family                                                               |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `prediction`     | `municipalDaily`, `municipalHourly`, `municipalDailyAll`, `municipalHourlyAll`, `national`, `regional`, `provincial`, `uvIndex`                     | `/prediccion/{especifica/municipio,nacional,ccaa,provincia,especifica/uvi}/*` |
+| `observation`    | `allStations`, `station`, `messages`                                                                                                                | `/observacion/convencional/*`                                                 |
+| `warnings`       | `latest`, `archive`                                                                                                                                 | `/avisos_cap/*`                                                               |
+| `climatology`    | `daily`, `dailyAllStations`, `monthly`, `normals`, `extremes`, `stationInventory`, `stations`, `stationShapefile`, `waterBalance`, `monthlySummary` | `/valores/climatologicos/*`, `/productos/climatologicos/*`                    |
+| `beach`          | `forecast`                                                                                                                                          | `/prediccion/especifica/playa/{code}`                                         |
+| `mountain`       | `forecast`, `past`, `avalanche`                                                                                                                     | `/prediccion/especifica/{montaña,nivologica}/*`                               |
+| `maritime`       | `highSeas`, `coastal`                                                                                                                               | `/prediccion/maritima/*`                                                      |
+| `radar`          | `nationalUrl`, `regionalUrl`, `nationalImage`, `regionalImage`                                                                                      | `/red/radar/*`                                                                |
+| `lightning`      | `mapUrl`, `mapImage`                                                                                                                                | `/red/rayos/mapa`                                                             |
+| `satellite`      | `productUrl`, `productImage`                                                                                                                        | `/satelites/producto/{producto}`                                              |
+| `maps`           | `analysisUrl`, `analysisImage`, `significantMapUrl`, `significantMapImage`                                                                          | `/mapasygraficos/*`                                                           |
+| `fires`          | `estimatedRiskUrl`, `estimatedRiskImage`, `forecastRiskUrl`, `forecastRiskImage`                                                                    | `/incendios/mapasriesgo/*`                                                    |
+| `ozone`          | `totals`, `profile`, `profileRaw`                                                                                                                   | `/red/especial/{ozono,perfilozono}`                                           |
+| `radiation`      | `daily`                                                                                                                                             | `/red/especial/radiacion`                                                     |
+| `airQuality`     | `backgroundPollution`, `backgroundPollutionRaw`                                                                                                     | `/red/especial/contaminacionfondo/...`                                        |
+| `antarctica`     | `observations`                                                                                                                                      | `/antartida/datos/...`                                                        |
+| `municipalities` | `all`, `get`                                                                                                                                        | `/maestro/*`                                                                  |
 
 Each method returns the parsed `datos` payload after the two-step envelope is
 resolved transparently. See [docs/endpoints.md](docs/endpoints.md) for the full
 parameter and response reference.
+
+### Written forecasts
+
+`national`, `regional` and `provincial` return the text AEMET's forecasters
+write, with its issue time parsed. Check `issuedAt`: AEMET keeps serving the
+last bulletin of each area, and some are days old.
+
+```ts
+import { FORECAST_PROVINCES } from "aemet-client";
+
+const text = await aemet.prediction.provincial(FORECAST_PROVINCES.laRioja, "manana");
+console.log(text.issuedAt, text.validity); // "2026-12-25T14:00" "PARA EL SÁBADO 26"
+console.log(text.text);
+```
+
+### Large archives
+
+The bulk forecasts, the observation messages and the warnings archive come as
+compressed archives of up to 230 MB once unpacked. These methods return the list
+of files, and each one is parsed only when you call `read()`:
+
+```ts
+const files = await aemet.prediction.municipalDailyAll(); // every municipality, one request
+const logrono = files.find((f) => f.municipio === "26089")?.read();
+
+const issued = await aemet.warnings.archive("2026-12-22", "2026-12-23");
+const rioja = await issued[0]?.read((filename) => filename.includes("_AFAZ76"));
+```
 
 ### Typed code maps
 
@@ -152,8 +200,8 @@ const lat = parseAemetCoordinate("402411N");
 
 ### Embedded municipality dataset
 
-`aemet-client/data` ships every Spanish municipality (8182 entries — INE code, name
-and coordinates) so you can resolve coords → municipality without an
+`aemet-client/data` ships every Spanish municipality (8131 entries — INE code, name,
+official names, coordinates and population) so you can resolve coords → municipality without an
 extra service:
 
 ```ts
@@ -165,7 +213,7 @@ import {
 } from "aemet-client/data";
 
 findMunicipalityByCode("28079");
-// { ineCode: "28079", name: "Madrid", lat: 40.41694, lon: -3.70333 }
+// { ineCode: "28079", name: "Madrid", lat: 40.41694, lon: -3.70333, population: … }
 
 findNearestMunicipality({ lat: 41.0, lon: 1.0 });
 // { item: { ineCode: ..., name: "Reus", ... }, distance: 8.21 }

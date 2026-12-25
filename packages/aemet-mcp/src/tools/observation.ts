@@ -2,7 +2,8 @@ import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { AemetClient, StationObservation } from "aemet-client";
 import { findNearest } from "aemet-client";
-import { ResolutionError, resolveMunicipality, resolveMunicipalityByCoords } from "../resolve.js";
+import { locationToPoint } from "../location.js";
+import { ResolutionError } from "../resolve.js";
 import { errorContent, resolutionErrorContent } from "./shared.js";
 
 const inputSchema = {
@@ -13,8 +14,6 @@ const inputSchema = {
       "Where to observe. Accepts a Spanish municipality name ('Madrid'), 5-digit INE code ('28079'), or a decimal coordinate pair ('40.4168,-3.7038').",
     ),
 };
-
-const COORD_PATTERN = /^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/;
 
 export function registerObservationTool(server: McpServer, client: AemetClient): void {
   server.registerTool(
@@ -41,7 +40,11 @@ export function registerObservationTool(server: McpServer, client: AemetClient):
           content: [
             {
               type: "text",
-              text: formatObservation(nearest.item, nearest.distance, target.label),
+              text: formatObservation(
+                latestReading(stations, nearest.item.idema),
+                nearest.distance,
+                target.label,
+              ),
             },
           ],
         };
@@ -55,27 +58,10 @@ export function registerObservationTool(server: McpServer, client: AemetClient):
   );
 }
 
-interface TargetPoint {
-  point: { lat: number; lon: number };
-  label: string;
-}
-
-function locationToPoint(input: string): TargetPoint {
-  const coordMatch = input.match(COORD_PATTERN);
-  if (coordMatch) {
-    const lat = Number(coordMatch[1]);
-    const lon = Number(coordMatch[2]);
-    const municipality = resolveMunicipalityByCoords(lat, lon);
-    return {
-      point: { lat, lon },
-      label: `${lat.toFixed(4)},${lon.toFixed(4)} (near ${municipality.name})`,
-    };
-  }
-  const municipality = resolveMunicipality(input);
-  return {
-    point: { lat: municipality.lat, lon: municipality.lon },
-    label: municipality.name,
-  };
+function latestReading(stations: StationObservation[], idema: string): StationObservation {
+  return stations
+    .filter((s) => s.idema === idema)
+    .reduce((latest, s) => (s.fint > latest.fint ? s : latest));
 }
 
 function formatObservation(

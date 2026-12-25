@@ -4,6 +4,50 @@ All notable changes to `aemet-client` are documented here. This project follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). While the package is
 below 1.0, breaking changes land in minor releases.
 
+## [0.6.0] — 2026-12-26
+
+Every route of the official specification is now covered: 64, up from 22. All of
+them were checked against the live API.
+
+### Breaking
+
+- **`warnings`**: 11 of the 18 regional codes in `CAP_AREAS` pointed to another
+  region, so `CAP_AREAS.laRioja` returned the warnings for Murcia. They now
+  match the zones AEMET sends. `ceutaMelilla` is replaced by `ceuta` and
+  `melilla`, which are separate areas. **If you copied a code by hand, check
+  it.**
+- **`aemet-client/data`**: 60 entries that AEMET does not serve are gone, such as
+  former municipalities and shared pastures.
+
+### Added
+
+- `prediction`: `national`, `regional` and `provincial` (written forecasts),
+  `uvIndex`, `municipalDailyAll` and `municipalHourlyAll`.
+- `warnings.archive`, with every warning since June 2018.
+- `climatology`: `dailyAllStations`, `extremes`, `stations`, `stationShapefile`,
+  `waterBalance` and `monthlySummary`. AEMET currently answers the last two with
+  an empty body.
+- `mountain.avalanche`, `observation.messages`, and the new resources `fires`,
+  `lightning`, `ozone`, `radiation` and `municipalities`.
+- `aemet-client/data`: official names in every co-official language, population,
+  and `provinceName`. Searches find "Lleida" and "Donostia", and the most
+  populated match comes first.
+- CLI: places by name (`forecast Logroño`), full daily and hourly tables, and the
+  commands `text`, `records`, `uv`, `avalanche` and `map`.
+- `Transport.requestText`, cached like `request`.
+
+### Fixed
+
+- The CLI printed nothing when run through `npx` or any other symlink.
+- A 401 is retried unless the key is malformed. AEMET rejects some requests made
+  with a key past its renewal date and accepts the next one. The error now
+  carries AEMET's explanation.
+- `municipalDaily` returned names with a broken encoding ("LogroÃ±o").
+- Images report their real type. AEMET labels some GIFs as JSON.
+- The dataset was missing Martorell and Balmaseda, and five municipalities had
+  the wrong name.
+- The CLI no longer lists green bulletins as active warnings.
+
 ## [0.5.2] — 2026-12-25
 
 ### Dependencies

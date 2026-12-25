@@ -22,21 +22,14 @@ export function findMunicipalitiesByName(name: string, limit = 20): Municipality
   if (!needle) return [];
   const results: Array<{ municipality: Municipality; score: number }> = [];
   for (const m of MUNICIPALITIES) {
-    const haystack = normalize(m.name);
-    if (haystack === needle) {
-      results.push({ municipality: m, score: 3 });
-      continue;
-    }
-    if (haystack.startsWith(needle)) {
-      results.push({ municipality: m, score: 2 });
-      continue;
-    }
-    if (haystack.includes(needle)) {
-      results.push({ municipality: m, score: 1 });
-    }
+    const score = Math.max(...[m.name, ...(m.aliases ?? [])].map((n) => matchScore(n, needle)));
+    if (score > 0) results.push({ municipality: m, score });
   }
   results.sort(
-    (a, b) => b.score - a.score || a.municipality.name.localeCompare(b.municipality.name),
+    (a, b) =>
+      b.score - a.score ||
+      (b.municipality.population ?? 0) - (a.municipality.population ?? 0) ||
+      a.municipality.name.localeCompare(b.municipality.name),
   );
   return results.slice(0, limit).map((r) => r.municipality);
 }
@@ -44,6 +37,13 @@ export function findMunicipalitiesByName(name: string, limit = 20): Municipality
 export function findMunicipalitiesByProvince(provinceCode: string): Municipality[] {
   if (!/^\d{2}$/.test(provinceCode)) return [];
   return MUNICIPALITIES.filter((m) => m.ineCode.startsWith(provinceCode));
+}
+
+function matchScore(name: string, needle: string): number {
+  const haystack = normalize(name);
+  if (haystack === needle) return 3;
+  if (haystack.startsWith(needle)) return 2;
+  return haystack.includes(needle) ? 1 : 0;
 }
 
 function normalize(value: string): string {

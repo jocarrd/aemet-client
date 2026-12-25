@@ -12,6 +12,11 @@ import { PredictionResource } from "./resources/prediction/index.js";
 import { RadarResource } from "./resources/radar/index.js";
 import { SatelliteResource } from "./resources/satellite/index.js";
 import { WarningsResource } from "./resources/warnings/index.js";
+import { FiresResource } from "./resources/fires/index.js";
+import { LightningResource } from "./resources/lightning/index.js";
+import { MunicipalitiesResource } from "./resources/municipalities/index.js";
+import { OzoneResource } from "./resources/ozone/index.js";
+import { RadiationResource } from "./resources/radiation/index.js";
 import { Transport, type FetchLike } from "./transport.js";
 
 export interface AemetClientConfig {
@@ -39,6 +44,11 @@ export class AemetClient {
   readonly maps: MapsResource;
   readonly antarctica: AntarcticaResource;
   readonly airQuality: AirQualityResource;
+  readonly radiation: RadiationResource;
+  readonly ozone: OzoneResource;
+  readonly municipalities: MunicipalitiesResource;
+  readonly lightning: LightningResource;
+  readonly fires: FiresResource;
 
   constructor(config: AemetClientConfig = {}) {
     const apiKey = config.apiKey ?? readEnvApiKey();
@@ -71,6 +81,11 @@ export class AemetClient {
     this.maps = new MapsResource(this.transport);
     this.antarctica = new AntarcticaResource(this.transport);
     this.airQuality = new AirQualityResource(this.transport);
+    this.radiation = new RadiationResource(this.transport);
+    this.ozone = new OzoneResource(this.transport);
+    this.municipalities = new MunicipalitiesResource(this.transport);
+    this.lightning = new LightningResource(this.transport);
+    this.fires = new FiresResource(this.transport);
   }
 }
 
