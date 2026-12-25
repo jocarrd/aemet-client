@@ -15,6 +15,7 @@ export interface CliFlags {
   to?: string;
   download?: boolean;
   help?: boolean;
+  version?: boolean;
 }
 
 export interface CommandContext {

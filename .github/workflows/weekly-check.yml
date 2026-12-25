@@ -1,0 +1,69 @@
+name: Weekly AEMET check
+
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/weekly-check.yml"
+      - "packages/aemet-client/scripts/check-live.mjs"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+
+jobs:
+  check:
+    name: Every route against the live API
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 10.33.4
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm --filter aemet-client build
+
+      - name: Check every route
+        env:
+          AEMET_API_KEY: ${{ secrets.AEMET_API_KEY }}
+          CHECK_REPORT_FILE: ${{ runner.temp }}/report.md
+        run: node packages/aemet-client/scripts/check-live.mjs
+
+      - name: Open or update the issue
+        if: failure() && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          REPORT: ${{ runner.temp }}/report.md
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          TITLE: "AEMET changed or stopped serving some routes"
+        run: |
+          [ -s "$REPORT" ] || echo "The check failed before finishing." > "$REPORT"
+          printf '\n[Full log](%s)\n' "$RUN_URL" >> "$REPORT"
+          number=$(gh issue list --state open --author "app/github-actions" --limit 100 --json number,title \
+            --jq "map(select(.title == \"$TITLE\"))[0].number // empty")
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body-file "$REPORT"
+          else
+            gh issue create --title "$TITLE" --body-file "$REPORT"
+          fi

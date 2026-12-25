@@ -1,7 +1,9 @@
 import {
+  findBeaches,
   findMunicipalitiesByName,
   findMunicipalityByCode,
   provinceName,
+  type Beach,
   type Municipality,
 } from "../data/index.js";
 import {
@@ -83,6 +85,20 @@ export function resolveMunicipality(input: string): Municipality {
     .join("\n");
   throw new AemetError(
     `"${input}" matches several municipalities. Repeat with the full name or the code:\n${list}`,
+  );
+}
+
+export function resolveBeach(input: string): Beach {
+  const matches = findBeaches(input);
+  if (matches.length === 1) return matches[0]!;
+  if (matches.length === 0) {
+    throw new AemetError(
+      `No beach matches "${input}". Use its name, its municipality or the 7-digit AEMET code.`,
+    );
+  }
+  const list = matches.map((b) => `  ${b.id}  ${b.name} (${b.municipality})`).join("\n");
+  throw new AemetError(
+    `"${input}" matches several beaches. Add the municipality after a comma or use the code:\n${list}`,
   );
 }
 

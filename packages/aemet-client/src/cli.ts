@@ -1,4 +1,4 @@
-import { realpathSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { COMMANDS } from "./cli/commands.js";
@@ -27,7 +27,7 @@ Forecasts:
   uv [city]                     Clear-sky maximum UV index
                                   --day <0-4>     Days ahead (default 0)
   avalanche <area>              Avalanche bulletin: catalan, navarro-aragones
-  beach <code>                  Beach forecast, by 7-digit AEMET code
+  beach <beach>                 Beach forecast, by name, municipality or code
 
 Observations and climate:
   station <place|idema>         Last 12 h at a station, or the nearest one
@@ -46,6 +46,7 @@ Images (print the URL, or the bytes with --download):
 Options (any command):
   --api-key <key>               AEMET API key (overrides AEMET_API_KEY)
   --json                        Print raw JSON instead of a summary
+  --version, -v                 Print the version
   --help, -h                    Show this help
 
 Examples:
@@ -77,6 +78,7 @@ export async function run(argv: string[], deps: CliDeps = {}): Promise<number> {
         to: { type: "string" },
         download: { type: "boolean", default: false },
         help: { type: "boolean", short: "h", default: false },
+        version: { type: "boolean", short: "v", default: false },
       },
     });
   } catch (error) {
@@ -86,6 +88,11 @@ export async function run(argv: string[], deps: CliDeps = {}): Promise<number> {
 
   const flags = parsed.values as CliFlags;
   const [name, ...args] = parsed.positionals;
+
+  if (flags.version) {
+    stdout.write(`${packageVersion()}\n`);
+    return 0;
+  }
 
   if (flags.help || !name) {
     stdout.write(HELP);
@@ -115,6 +122,13 @@ export async function run(argv: string[], deps: CliDeps = {}): Promise<number> {
     stderr.write(`Unexpected error: ${(error as Error).message}\n`);
     return 1;
   }
+}
+
+function packageVersion(): string {
+  const manifest = JSON.parse(
+    readFileSync(new URL("../package.json", import.meta.url), "utf8"),
+  ) as { version: string };
+  return manifest.version;
 }
 
 function isEntryPoint(): boolean {

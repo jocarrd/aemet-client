@@ -20,7 +20,7 @@ import { registerOzoneTool } from "./tools/ozone.js";
 import { registerMunicipalityTool } from "./tools/municipality.js";
 
 export const SERVER_NAME = "aemet-mcp";
-export const SERVER_VERSION = "0.4.0";
+export const SERVER_VERSION = "0.4.1";
 
 export interface CreateServerOptions {
   apiKey?: string;

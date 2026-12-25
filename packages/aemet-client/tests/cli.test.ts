@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -301,6 +301,25 @@ describe("CLI", () => {
     );
     expect(code).toBe(0);
     expect(out).toContain("LOGROÑO (9170)");
+  });
+
+  it("prints the version of the package", async () => {
+    const { code, out } = await runWith(["--version"], () => []);
+    const manifest = new URL("../package.json", import.meta.url);
+    expect(code).toBe(0);
+    expect(out.trim()).toBe(JSON.parse(readFileSync(manifest, "utf8")).version);
+  });
+
+  it("beach accepts a name and its municipality", async () => {
+    const { paths } = await runWith(["beach", "La Concha, Suances"], () => []);
+    expect(paths).toEqual(["/prediccion/especifica/playa/3908503"]);
+  });
+
+  it("beach lists the candidates of a repeated name", async () => {
+    const { code, err, paths } = await runWith(["beach", "La Concha"], () => []);
+    expect(code).toBe(1);
+    expect(err).toContain("3908503  La Concha (Suances)");
+    expect(paths).toEqual([]);
   });
 
   it("validates numeric flags", async () => {

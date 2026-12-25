@@ -7,8 +7,8 @@ import type {
   BeachMorningAfternoon,
 } from "aemet-client";
 import { AemetNotFoundError } from "aemet-client";
-import { ResolutionError, normalize } from "../resolve.js";
-import { BEACHES, type Beach } from "../data/beaches.js";
+import { findBeaches, findBeachesByPlace, type Beach } from "aemet-client/data";
+import { ResolutionError } from "../resolve.js";
 import { errorContent, resolutionErrorContent } from "./shared.js";
 
 const inputSchema = {
@@ -34,18 +34,6 @@ const inputSchema = {
 };
 
 const MAX_CANDIDATES = 8;
-
-const BEACH_WORDS = new Set([
-  "playa",
-  "playas",
-  "platja",
-  "platges",
-  "praia",
-  "praias",
-  "hondartza",
-]);
-const LINK_WORDS = new Set(["de", "del", "dels", "d", "da", "do"]);
-const ARTICLES = new Set(["la", "el", "las", "los", "les", "lo", "l", "a", "o"]);
 
 export function registerBeachTool(server: McpServer, client: AemetClient): void {
   server.registerTool(
@@ -89,113 +77,33 @@ export function resolveBeach(input: string, scopeInput?: string): Beach {
     throw new ResolutionError("Empty beach", "Pass a beach name or a 7-digit AEMET beach code.");
   }
 
-  if (/^\d{7}$/.test(trimmed)) {
-    const found = BEACHES.find((b) => b.id === trimmed);
-    if (!found) {
-      throw new ResolutionError(
-        `No beach with AEMET code "${trimmed}"`,
-        "A beach code is the 5-digit INE municipality code plus a 2-digit beach number (e.g. 3908503 for La Concha, Suances).",
-      );
-    }
-    return found;
-  }
-
-  const [firstPart, ...restParts] = trimmed.split(",");
-  const name = (firstPart ?? "").trim();
-  const scope = (scopeInput ?? "").trim() || restParts.join(",").trim();
-
-  const pool = scope ? beachesIn(scope) : BEACHES;
-  if (pool.length === 0) {
+  const scope = scopeInput?.trim() || trimmed.split(",").slice(1).join(",").trim();
+  const isCode = /^\d{7}$/.test(trimmed);
+  if (scope && !isCode && findBeachesByPlace(scope).length === 0) {
     throw new ResolutionError(
       `No AEMET beach belongs to "${scope}"`,
       "Use a coastal municipality ('Suances') or a coastal province ('Cantabria').",
     );
   }
 
-  const matches = matchByName(pool, name);
-  if (matches.length === 1) {
-    return matches[0]!;
-  }
+  const matches = findBeaches(trimmed, scopeInput);
+  if (matches.length === 1) return matches[0]!;
   if (matches.length > 1) {
     throw new ResolutionError(
       ambiguityMessage(trimmed, matches),
       "Repeat with the 7-digit code, or add the municipality.",
     );
   }
-
-  const byPlace = scope ? [] : beachesIn(name);
-  if (byPlace.length === 1) {
-    return byPlace[0]!;
-  }
-  if (byPlace.length > 1) {
+  if (isCode) {
     throw new ResolutionError(
-      ambiguityMessage(trimmed, byPlace),
-      "Repeat with one of the beach names above, or with its 7-digit code.",
+      `No beach with AEMET code "${trimmed}"`,
+      "A beach code is the 5-digit INE municipality code plus a 2-digit beach number (e.g. 3908503 for La Concha, Suances).",
     );
   }
-
   throw new ResolutionError(
     `No AEMET beach matches "${trimmed}"`,
     "AEMET forecasts 591 named beaches. Try the official beach name, its coastal municipality, or the 7-digit beach code.",
   );
-}
-
-function matchByName(pool: readonly Beach[], name: string): Beach[] {
-  const variants = queryVariants(name);
-  if (variants.length === 0) return [...pool];
-  for (const query of variants) {
-    const tiers = [
-      pool.filter((b) => normalize(b.name) === query),
-      pool.filter((b) => aliases(b.name).includes(query)),
-      pool.filter((b) => normalize(b.name).startsWith(query)),
-      pool.filter((b) => normalize(b.name).includes(query)),
-    ];
-    const hit = tiers.find((tier) => tier.length > 0);
-    if (hit) return hit;
-  }
-  return [];
-}
-
-function queryVariants(name: string): string[] {
-  const tokens = name
-    .split(/\s+/)
-    .map((token) => normalize(token))
-    .filter((token) => token.length > 0);
-  if (tokens.length === 0) return [];
-
-  const variants = [tokens.join("")];
-  let start = 0;
-  while (start < tokens.length - 1 && BEACH_WORDS.has(tokens[start]!)) start++;
-  while (start < tokens.length - 1 && LINK_WORDS.has(tokens[start]!)) start++;
-  variants.push(tokens.slice(start).join(""));
-
-  while (
-    start < tokens.length - 1 &&
-    (ARTICLES.has(tokens[start]!) || LINK_WORDS.has(tokens[start]!))
-  ) {
-    start++;
-  }
-  variants.push(tokens.slice(start).join(""));
-
-  return [...new Set(variants)];
-}
-
-function aliases(name: string): string[] {
-  return name
-    .split(/[/-]/)
-    .map((part) => normalize(part))
-    .filter((part) => part.length > 0);
-}
-
-function beachesIn(place: string): Beach[] {
-  const target = normalize(place);
-  if (!target) return [];
-  const tiers = [
-    BEACHES.filter((b) => normalize(b.municipality) === target),
-    BEACHES.filter((b) => normalize(b.municipality).includes(target)),
-    BEACHES.filter((b) => normalize(b.province).includes(target)),
-  ];
-  return tiers.find((tier) => tier.length > 0) ?? [];
 }
 
 function ambiguityMessage(input: string, matches: Beach[]): string {
