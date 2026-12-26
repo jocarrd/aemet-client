@@ -193,6 +193,7 @@ const CHECKS = [
     route: "/mapasygraficos/mapassignificativos/fecha/{fecha}/{ambito}/{dia}",
     run: (c) => c.maps.significantMapImage(daysAgo(1), "esp", "c"),
     ok: isImage,
+    mayBeMissing: "AEMET answered \"no data\" for every date tried in December 2026",
   },
   {
     route: "/incendios/mapasriesgo/estimado/area/{area}",
