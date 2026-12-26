@@ -191,7 +191,7 @@ const CHECKS = [
   { route: "/mapasygraficos/analisis", run: (c) => c.maps.analysisImage(), ok: isImage },
   {
     route: "/mapasygraficos/mapassignificativos/fecha/{fecha}/{ambito}/{dia}",
-    run: (c) => c.maps.significantMapImage(daysAgo(0), "esp", "c"),
+    run: (c) => c.maps.significantMapImage(daysAgo(1), "esp", "c"),
     ok: isImage,
   },
   {
