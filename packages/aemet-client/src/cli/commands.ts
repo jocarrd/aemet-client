@@ -23,6 +23,7 @@ import {
 } from "./format.js";
 import {
   normalizePlace,
+  resolveBeach,
   resolveClimateStation,
   resolveMunicipality,
   resolveObservationStation,
@@ -206,14 +207,15 @@ const avalanche: Command = async (ctx) => {
 
 const beach: Command = async (ctx) => {
   const { client, flags, stdout } = ctx;
-  const data = await client.beach.forecast(requirePlace(ctx, "beach-code"));
+  const place = resolveBeach(requirePlace(ctx, "beach"));
+  const data = await client.beach.forecast(place.id);
   if (flags.json) return printJson(stdout, data);
   const first = data[0];
   if (!first) {
     stdout.write("No beach forecast data.\n");
     return;
   }
-  stdout.write(`${first.nombre} (${first.id})\n`);
+  stdout.write(`${place.label}\n`);
   for (const day of first.prediccion.dia) {
     const air = `air ${day.tMaxima.valor1}°`;
     const water = `water ${day.tAgua.valor1}°`;

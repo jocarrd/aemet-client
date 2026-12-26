@@ -4,7 +4,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { AemetNotFoundError, type AemetClient } from "aemet-client";
 import { registerBeachTool } from "../src/tools/beach.js";
-import { BEACHES } from "../src/data/beaches.js";
+import { BEACHES } from "aemet-client/data";
 
 const payload = [
   {

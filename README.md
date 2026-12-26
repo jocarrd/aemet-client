@@ -37,6 +37,11 @@ The E2E suite (`pnpm --filter aemet-client test:e2e`) hits the real AEMET
 API and is skipped unless `AEMET_API_KEY` is set. CI runs it behind a
 repository secret.
 
+Every Monday a workflow calls each route of the specification with
+`packages/aemet-client/scripts/check-live.mjs` and compares the specification
+with the routes the client knows. It opens an issue when something breaks or
+changes.
+
 ## Release
 
 - **`aemet-client`** is released by pushing a tag `v<x.y.z>` or

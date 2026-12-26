@@ -67,6 +67,7 @@ npx aemet-client warnings Galicia
 npx aemet-client station Haro                        # estación más cercana, últimas 12 h
 npx aemet-client records Logroño                     # récords históricos por mes
 npx aemet-client climate Madrid --from 2026-01-01 --to 2026-01-31
+npx aemet-client beach "La Concha, Suances"          # solo en temporada de baño
 npx aemet-client map lightning --download > lightning.gif
 ```
 
@@ -224,6 +225,15 @@ findMunicipalitiesByName("logrono", 5);
 
 findMunicipalitiesByProvince("28");
 // todos los municipios cuyo código INE empieza por 28 (Madrid)
+```
+
+También trae las 591 playas con predicción de AEMET, que se buscan por nombre:
+
+```ts
+import { findBeaches } from "aemet-client/data";
+
+const [beach] = findBeaches("La Concha, Suances");
+await aemet.beach.forecast(beach.id); // "3908503"
 ```
 
 El dataset va por un subpath aparte para que el bundle principal no

@@ -68,6 +68,7 @@ npx aemet-client warnings Galicia
 npx aemet-client station Haro                        # nearest station, last 12 h
 npx aemet-client records Logroño                     # all-time records by month
 npx aemet-client climate Madrid --from 2026-01-01 --to 2026-01-31
+npx aemet-client beach "La Concha, Suances"          # bathing season only
 npx aemet-client map lightning --download > lightning.gif
 ```
 
@@ -223,6 +224,15 @@ findMunicipalitiesByName("logrono", 5);
 
 findMunicipalitiesByProvince("28");
 // every municipality whose INE code starts with 28 (Madrid province)
+```
+
+It also ships the 591 beaches AEMET forecasts, searchable by name:
+
+```ts
+import { findBeaches } from "aemet-client/data";
+
+const [beach] = findBeaches("La Concha, Suances");
+await aemet.beach.forecast(beach.id); // "3908503"
 ```
 
 The dataset is exported through a separate subpath so the main bundle

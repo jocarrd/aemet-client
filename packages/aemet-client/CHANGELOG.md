@@ -4,6 +4,19 @@ All notable changes to `aemet-client` are documented here. This project follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). While the package is
 below 1.0, breaking changes land in minor releases.
 
+## [0.7.0] — 2026-12-26
+
+### Added
+
+- `aemet-client/data`: the 591 beaches AEMET forecasts (`BEACHES`), with
+  `findBeaches` and `findBeachesByPlace`.
+- CLI: `beach` takes a name or a municipality (`beach "La Concha, Suances"`), and
+  `--version` prints the version.
+
+### Changed
+
+- The package no longer ships source maps: it unpacks to 2.9 MB, down from 8.8.
+
 ## [0.6.0] — 2026-12-26
 
 Every route of the official specification is now covered: 64, up from 22. All of

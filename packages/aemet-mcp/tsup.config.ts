@@ -5,7 +5,7 @@ export default defineConfig([
     entry: { index: "src/index.ts" },
     format: ["esm", "cjs"],
     dts: true,
-    sourcemap: true,
+    sourcemap: false,
     clean: true,
     treeshake: true,
     splitting: false,
@@ -15,7 +15,7 @@ export default defineConfig([
   {
     entry: { bin: "src/bin.ts" },
     format: ["esm"],
-    sourcemap: true,
+    sourcemap: false,
     clean: false,
     treeshake: true,
     splitting: false,
